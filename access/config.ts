@@ -81,6 +81,22 @@ export function redirectUriAllowed(uri: string | undefined): uri is string {
   return false;
 }
 
+/**
+ * The CSP `form-action` source for the redirect a browser follows after a form submission: the exact origin for
+ * HTTPS or loopback HTTP, and the scheme for claude.ai. Other redirects are refused.
+ */
+export function formActionSource(location: string): string {
+  const parsed = new URL(location);
+  if (parsed.protocol === 'https:') return parsed.origin;
+  if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) return parsed.origin;
+  if (parsed.protocol === 'claude:' && parsed.hostname === 'claude.ai') return 'claude:';
+  throw new Error('invalid_redirect_uri');
+}
+
+export function callbackRedirectCsp(location: string): string {
+  return `default-src 'none'; form-action 'self' ${formActionSource(location)}; frame-ancestors 'none'; base-uri 'none'`;
+}
+
 export function authorizeParameters(config: AccessConfiguration, input: unknown) {
   const value = stringParameters(input, ['response_type','client_id','redirect_uri','resource','scope','state','code_challenge','code_challenge_method']);
   if (!registeredClientIdPattern.test(value.client_id ?? '') || value.response_type !== 'code' || !redirectUriAllowed(value.redirect_uri) ||
