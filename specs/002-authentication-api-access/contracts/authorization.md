@@ -57,7 +57,8 @@ The approved decision is that any client may start a sign-in. The static client 
 
 What remains, enforced on every request:
 - `client_id` must be a well-formed identifier. The token's `client_id` claim must match the same format.
-- `redirect_uri` must be an HTTPS URL without credentials, fragment or wildcard. The authorization code is bound to the exact `redirect_uri` it was issued for, and `/token` refuses any different value.
+- `redirect_uri` must be an HTTPS URL, or an app's custom scheme (for example `claude://claude.ai/...`), without credentials, fragment or wildcard. Plain `http`, `file`, `data`, `javascript` and similar schemes are refused. The authorization code is bound to the exact `redirect_uri` it was issued for, and `/token` refuses any different value.
+- The redirect to the callback is served with a CSP `form-action` that allows only that callback's origin (HTTPS) or scheme (custom scheme), so browsers follow it after the form submission.
 - PKCE with `S256` is required, and the authorization code is single-use and bound to the client that obtained it.
 - Requested scopes must be within `openid` and `mcp:invoke`. The access token carries the granted scopes, and the authorizer checks the MCP scope on each route.
 - Cognito still authenticates the user, and billing still decides whether a subscription is active.

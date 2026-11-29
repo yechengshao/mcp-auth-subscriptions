@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
-import { endpoint, stringParameters, type AccessConfiguration } from '../config.js';
+import { callbackRedirectCsp, endpoint, stringParameters, type AccessConfiguration } from '../config.js';
 import { Onboarding, OnboardingFailure } from '../onboarding.js';
 import { BrowserSessions, SessionFailure, type BrowserContext } from '../sessions.js';
 import type { Telemetry } from '../../observability/telemetry.js';
@@ -112,7 +112,7 @@ export function createOnboardingHandlers(config: AccessConfiguration, sessions: 
       if (!Object.hasOwn(body, 'csrf_token')) throw new Error('invalid_request');
       sessions.csrf(context, request.get('origin'), body.csrf_token);
       const result = await onboarding.resume(context);
-      response.redirect(303, result.location);
+      response.set('content-security-policy', callbackRedirectCsp(result.location)).redirect(303, result.location);
     } catch (error) { sendFailure(response, error, telemetry, 'http.resume'); }
   };
 

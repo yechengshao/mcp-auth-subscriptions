@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeParameters, validateAccessConfiguration, accessScopes } from '../../access/config.js';
+import { authorizeParameters, validateAccessConfiguration, accessScopes, callbackRedirectCsp, formActionSource } from '../../access/config.js';
 
 const config = validateAccessConfiguration({
   environment: 'test', issuer: 'https://access.example.invalid', resource: 'https://api.example.invalid/test/mcp',
@@ -22,7 +22,24 @@ test('any well-formed client may start a sign-in, with an HTTPS redirect URI and
   assert.deepEqual(accessScopes, ['openid', 'mcp:invoke']);
 });
 
-test('the client ID must still be well formed, and the redirect URI must be HTTPS without credentials, fragment or wildcard', () => {
+test('an app custom-scheme redirect URI is accepted, with a CSP form-action limited to that scheme', () => {
+  const accepted = authorizeParameters(config, request({ redirect_uri: 'claude://claude.ai/mcp-auth-callback/sdk' }));
+  assert.equal(accepted.redirect_uri, 'claude://claude.ai/mcp-auth-callback/sdk');
+  assert.equal(formActionSource('claude://claude.ai/mcp-auth-callback/sdk?code=x&state=y'), 'claude:');
+  assert.equal(formActionSource('https://app.example.invalid/callback?code=x'), 'https://app.example.invalid');
+  assert.equal(callbackRedirectCsp('claude://claude.ai/cb'),
+    "default-src 'none'; form-action 'self' claude:; frame-ancestors 'none'; base-uri 'none'");
+  assert.throws(() => formActionSource('javascript:alert(1)'), /invalid_redirect_uri/);
+});
+
+test('script-capable, plaintext and credentialed schemes are still refused as redirect URIs', () => {
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://app.example.invalid/callback', 'file:///etc/passwd',
+    'claude://user:pw@claude.ai/cb', 'claude://claude.ai/cb#frag', 'claude://claude.ai/*']) {
+    assert.throws(() => authorizeParameters(config, request({ redirect_uri: bad })), /invalid_request/, bad);
+  }
+});
+
+test('the client ID must still be well formed, and the redirect URI must be HTTPS or an app scheme, without credentials, fragment or wildcard', () => {
   for (const bad of [{ client_id: 'bad client id!' }, { redirect_uri: 'http://app.example.invalid/callback' },
     { redirect_uri: 'https://user:pw@app.example.invalid/callback' }, { redirect_uri: 'https://app.example.invalid/callback#frag' },
     { redirect_uri: 'https://*.example.invalid/callback' }, { redirect_uri: 'not a url' }, { scope: 'openid admin:everything' }]) {

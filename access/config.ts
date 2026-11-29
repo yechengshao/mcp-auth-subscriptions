@@ -65,12 +65,35 @@ export function stringParameters(input: unknown, allowed: string[]): Record<stri
   return result;
 }
 
-/** Any client may start a sign-in. Its redirect URI must be an HTTPS URL without credentials, fragment or wildcard. */
+const webOrActiveSchemes = new Set(['http:', 'ftp:', 'ws:', 'wss:', 'file:', 'data:', 'blob:', 'about:', 'javascript:', 'vbscript:']);
+const schemePattern = /^[a-z][a-z0-9+.-]*:$/;
+
+/**
+ * Any client may start a sign-in. Its redirect URI must be an HTTPS URL, or an app's custom scheme (for example
+ * `claude://...`), without credentials, fragment or wildcard. Plain HTTP and script-capable schemes are refused.
+ */
 export function redirectUriAllowed(uri: string | undefined): uri is string {
   if (typeof uri !== 'string' || uri.length > 2048 || uri.includes('*')) return false;
   let parsed: URL;
   try { parsed = new URL(uri); } catch { return false; }
-  return parsed.protocol === 'https:' && !parsed.username && !parsed.password && !parsed.hash;
+  if (parsed.username || parsed.password || parsed.hash) return false;
+  if (parsed.protocol === 'https:') return true;
+  return schemePattern.test(parsed.protocol) && !webOrActiveSchemes.has(parsed.protocol);
+}
+
+/**
+ * The CSP `form-action` source for a redirect the browser follows after a form submission. HTTPS redirects use their
+ * exact origin; a custom-scheme redirect allows only its own scheme. Other pages keep `'self'`.
+ */
+export function formActionSource(location: string): string {
+  const parsed = new URL(location);
+  if (parsed.protocol === 'https:') return parsed.origin;
+  if (!schemePattern.test(parsed.protocol) || webOrActiveSchemes.has(parsed.protocol)) throw new Error('invalid_redirect_uri');
+  return parsed.protocol;
+}
+
+export function callbackRedirectCsp(location: string): string {
+  return `default-src 'none'; form-action 'self' ${formActionSource(location)}; frame-ancestors 'none'; base-uri 'none'`;
 }
 
 export function authorizeParameters(config: AccessConfiguration, input: unknown) {
