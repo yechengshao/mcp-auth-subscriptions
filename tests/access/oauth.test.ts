@@ -498,3 +498,10 @@ test('pages send a referrer policy that keeps the origin on same-site form posts
   const response = await invoke(value.handler, 'GET', '/.well-known/oauth-authorization-server');
   assert.equal(responseHeader(response, 'referrer-policy'), 'strict-origin-when-cross-origin');
 });
+
+test('the page policy lets forms redirect to Stripe Checkout and nowhere else', async () => {
+  const value = await fixture();
+  const response = await invoke(value.handler, 'GET', '/.well-known/oauth-authorization-server');
+  const policy = responseHeader(response, 'content-security-policy') ?? '';
+  assert.match(policy, /form-action 'self' https:\/\/checkout\.stripe\.com(;|$)/);
+});
