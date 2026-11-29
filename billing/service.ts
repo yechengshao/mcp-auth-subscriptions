@@ -145,6 +145,12 @@ export class BillingService {
         }
         throw error;
       }
+      if (session.status === 'expired' || (typeof session.expires_at === 'number' && session.expires_at <= now)) {
+        // Stripe's own expiry decides: an expired session has no usable URL, so nothing is saved or returned.
+        await this.expire(order);
+        this.telemetry.log('transition', 'billing.createCheckout', 'stale_checkout_expired');
+        return { schema_version: 1, correlation_id: request.correlation_id, outcome: 'invalid_request', error_code: 'invalid_request', retryable: false, message: 'Checkout expired; select a plan again.', payload: {} };
+      }
       if (!/^cs_[A-Za-z0-9_]+$/.test(session.id) || typeof session.url !== 'string' || !/^https:\/\/checkout\.stripe\.com\/[cg]\/pay\/[^\s]+$/.test(session.url)) throw new Error('invalid_checkout_response');
       const next = { ...order, checkout_session_id: session.id, revision: order.revision + 1, updated_at: this.now() };
       const lookup = { ...this.base(request.identity, 'OWNER', 'provider_lookup'),

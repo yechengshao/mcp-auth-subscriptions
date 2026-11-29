@@ -12,7 +12,7 @@ import { budgets } from '../fixtures/storage.js';
 import type { BillingRequest } from '../../billing/dispatcher.js';
 
 function harness() {
-  let clock = now, paid = false, posts = 0, sends = 0, failPaymentCommit = false, losePostResponse = false, failSend = false;
+  let clock = now, paid = false, posts = 0, sends = 0, failPaymentCommit = false, losePostResponse = false, failSend = false, createExpired = false;
   const offers = structuredClone(catalog) as any; const sessionOrders = new Map<string, string>();
   const rows = new Map<string, Record<string, any>>(); const commands: any[] = []; const logs: string[] = [];
   const key = (table: string, row: Record<string, any>) => `${table}|${row.PK}|${row.SK}`;
@@ -61,7 +61,8 @@ function harness() {
       const id = [...sessionOrders].find(([, value]) => value === order.order_id)?.[0] ?? (sessionOrders.size ? `cs_upgrade${sessionOrders.size}` : 'cs_fixture');
       sessionOrders.set(id, order.order_id);
       if (losePostResponse) { losePostResponse = false; throw new Error('PROVIDER_SECRET_SENTINEL'); }
-      result = { id, status: 'open', url: 'https://checkout.stripe.com/c/pay/fixture' };
+      result = createExpired ? { id, status: 'expired', url: null, expires_at: clock - 1 }
+        : { id, status: 'open', url: 'https://checkout.stripe.com/c/pay/fixture', expires_at: clock + 86400 };
     } else if (path.includes('/events?')) {
       result = { data: [...sessionOrders].map(([id]) => ({ id: `evt_${id}`, type: 'payment_intent.succeeded', created: id === 'cs_fixture' ? now + 1 : clock - 1, data: { object: { id: id === 'cs_fixture' ? 'pi_fixture' : `pi_${id}` } } })), has_more: false };
     } else {
@@ -87,7 +88,7 @@ function harness() {
     input: { plan_id: 'basic', duration_option_id: 'short', catalog_version: 'fixture_v1', intent: 'purchase' } };
   return { service, store, rows, commands, logs, stripe, telemetry, readCatalog, request, offers, limits, sessions: () => sessionOrders.size,
     clock: (value: number) => { clock = value; }, paid: (value = true) => { paid = value; }, failCommit: () => { failPaymentCommit = true; },
-    loseSend: () => { failSend = true; }, losePost: () => { losePostResponse = true; }, counts: () => ({ posts, sends }) };
+    loseSend: () => { failSend = true; }, losePost: () => { losePostResponse = true; }, expireCreate: () => { createExpired = true; }, counts: () => ({ posts, sends }) };
 }
 test('real adapters: durable intent precedes Stripe, retries reuse Checkout and queue dispatch', async () => {
   const h = harness();
@@ -132,6 +133,13 @@ test('an unsaved Checkout order is expired after 23 hours instead of retried or 
   assert.equal(closed.outcome, 'invalid_request'); assert.equal(closed.error_code, 'invalid_request');
   assert.equal(h.counts().posts, 1, 'no new Stripe session is created for the expired order');
   assert.equal([...h.rows.values()].find(row => row.entity_type === 'order')!.state, 'expired');
+});
+test('a Stripe session that reports itself expired at creation is closed, not saved or returned', async () => {
+  const h = harness(); h.expireCreate();
+  const closed = await h.service.checkout(h.request) as any;
+  assert.equal(closed.outcome, 'invalid_request');
+  const order = [...h.rows.values()].find(row => row.entity_type === 'order')!;
+  assert.equal(order.state, 'expired'); assert.equal(order.checkout_session_id, undefined);
 });
 test('DynamoDB adapter rejects invalid records before any SDK call', async () => {
   const h = harness();
