@@ -26,6 +26,14 @@ Repeated/concurrent checkout requests for the same intended order reuse the dura
 
 Cancel/failure shows an actionable own-account result. OAuth expiry/abandoned browser does not reverse a committed payment or force repurchase. Fresh identity verification checks current entitlement before completing application login; old continuations cannot mint codes. Redirects after Checkout/portal return only to exact configured access onboarding endpoints with opaque references. Distinguish provider delivery delay from committed billing state and access-owned metering readiness.
 
+## Checkout session validity
+
+- **Saved sessions are read live.** Stripe's current `status` decides each checkout request. `expired` closes the order and returns `invalid_request` with "Checkout expired; select a plan again"; a non-open status returns pending payment verification, never a new URL.
+- **New sessions are checked before they are saved.** If Stripe returns a session whose `status` is `expired` or whose `expires_at` has passed, billing closes the order and saves nothing. Otherwise the session ID must match the Stripe format and the URL must be `https` with host `checkout.stripe.com`. The URL path is not checked, because Stripe may change it.
+- **Unsaved orders expire after 23 hours.** An order with no saved session and an age of 23 hours or more is closed (`invalid_request`) instead of being retried or escalated. Such an order never returned a checkout URL, so nothing can be paid against it. The limit stays inside Stripe's 24-hour session and idempotency window. Stripe's own expiry is the authority for sessions that exist.
+- **Closed orders need a new sign-in.** The order key derives from the sign-in transaction, so the same transaction is refused with a conflict after its order closes. A new sign-in starts a new order. Per-attempt keys that would allow reselection without signing in again are not yet decided.
+- **Access surfaces closures as a rejection.** Access maps `invalid_request` to `billing_request_rejected` (400). A user-facing reselection message and redirect are pending.
+
 ## Policy inputs and acceptance
 
 Prices/tiers/intervals, active/trial/grace/cancellation eligibility, refunds/disputes and retention remain billing-policy inputs; initial active-paid/no-grace assumption stays explicit. Do not conflate subscription expiry, JWT TTL and native plan quota period.

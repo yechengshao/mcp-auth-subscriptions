@@ -65,31 +65,32 @@ export function stringParameters(input: unknown, allowed: string[]): Record<stri
   return result;
 }
 
-const webOrActiveSchemes = new Set(['http:', 'ftp:', 'ws:', 'wss:', 'file:', 'data:', 'blob:', 'about:', 'javascript:', 'vbscript:']);
-const schemePattern = /^[a-z][a-z0-9+.-]*:$/;
-
 /**
- * Any client may start a sign-in. Its redirect URI must be an HTTPS URL, or an app's custom scheme (for example
- * `claude://...`), without credentials, fragment or wildcard. Plain HTTP and script-capable schemes are refused.
+ * Any client may start a sign-in. Allowed redirect URIs (2026-11-27 amendment): HTTPS to any host, HTTP to exactly
+ * localhost or 127.0.0.1 (native loopback callback), or the claude://claude.ai custom scheme. Never credentials,
+ * fragments, wildcards, or URIs over 2048 characters.
  */
 export function redirectUriAllowed(uri: string | undefined): uri is string {
   if (typeof uri !== 'string' || uri.length > 2048 || uri.includes('*')) return false;
   let parsed: URL;
   try { parsed = new URL(uri); } catch { return false; }
   if (parsed.username || parsed.password || parsed.hash) return false;
-  if (parsed.protocol === 'https:') return true;
-  return schemePattern.test(parsed.protocol) && !webOrActiveSchemes.has(parsed.protocol);
+  if (parsed.protocol === 'https:') return parsed.hostname.length > 0;
+  if (parsed.protocol === 'http:') return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol === 'claude:') return parsed.hostname === 'claude.ai';
+  return false;
 }
 
 /**
- * The CSP `form-action` source for a redirect the browser follows after a form submission. HTTPS redirects use their
- * exact origin; a custom-scheme redirect allows only its own scheme. Other pages keep `'self'`.
+ * The CSP `form-action` source for the redirect a browser follows after a form submission: the exact origin for
+ * HTTPS or loopback HTTP, and the scheme for claude.ai. Other redirects are refused.
  */
 export function formActionSource(location: string): string {
   const parsed = new URL(location);
   if (parsed.protocol === 'https:') return parsed.origin;
-  if (!schemePattern.test(parsed.protocol) || webOrActiveSchemes.has(parsed.protocol)) throw new Error('invalid_redirect_uri');
-  return parsed.protocol;
+  if (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')) return parsed.origin;
+  if (parsed.protocol === 'claude:' && parsed.hostname === 'claude.ai') return 'claude:';
+  throw new Error('invalid_redirect_uri');
 }
 
 export function callbackRedirectCsp(location: string): string {
