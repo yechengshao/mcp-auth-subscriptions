@@ -130,7 +130,12 @@ export class BillingService {
     let session: Row;
     if (order.checkout_session_id) session = await this.stripe.session(order.checkout_session_id);
     else {
-      if (now - order.created_at >= 23 * 3600) return this.support(request, 'financial_support_required');
+      if (now - order.created_at >= 23 * 3600) {
+        // No session was saved, so the customer never received a checkout URL and nothing can be paid against this order.
+        await this.expire(order);
+        this.telemetry.log('transition', 'billing.createCheckout', 'stale_checkout_expired');
+        return { schema_version: 1, correlation_id: request.correlation_id, outcome: 'invalid_request', error_code: 'invalid_request', retryable: false, message: 'Checkout expired; select a plan again.', payload: {} };
+      }
       const customer = await this.store.get(this.store.key(request.identity, 'CUSTOMER'));
       try { session = await this.stripe.create(order, customer?.stripe_customer_id); }
       catch (error) {

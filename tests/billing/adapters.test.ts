@@ -125,13 +125,13 @@ test('concurrent purchases cannot create two orders or charges', async () => {
   assert.equal([...h.rows.values()].filter(row => row.entity_type === 'order').length, 1);
   assert.equal(h.counts().posts, 1);
 });
-test('uncertain Checkout outcome never blindly retries beyond Stripe idempotency retention', async () => {
+test('an unsaved Checkout order is expired after 23 hours instead of retried or escalated', async () => {
   const h = harness(); h.losePost(); await assert.rejects(h.service.checkout(h.request));
   h.clock(now + 23 * 3600);
-  const repair = await h.service.checkout(h.request) as any;
-  assert.equal(repair.outcome, 'support_required'); assert.equal(repair.error_code, 'financial_support_required');
-  assert.equal(h.counts().posts, 1);
-  assert.equal([...h.rows.values()].find(row => row.entity_type === 'order')!.state, 'pending');
+  const closed = await h.service.checkout(h.request) as any;
+  assert.equal(closed.outcome, 'invalid_request'); assert.equal(closed.error_code, 'invalid_request');
+  assert.equal(h.counts().posts, 1, 'no new Stripe session is created for the expired order');
+  assert.equal([...h.rows.values()].find(row => row.entity_type === 'order')!.state, 'expired');
 });
 test('DynamoDB adapter rejects invalid records before any SDK call', async () => {
   const h = harness();
