@@ -3,7 +3,7 @@ import type { Request, RequestHandler, Response } from 'express';
 import { callbackRedirectCsp, endpoint, stringParameters, type AccessConfiguration } from '../config.js';
 import { Onboarding, OnboardingFailure } from '../onboarding.js';
 import { BrowserSessions, SessionFailure, type BrowserContext } from '../sessions.js';
-import type { Telemetry } from '../../observability/telemetry.js';
+import { redirectFields, type Telemetry } from '../../observability/telemetry.js';
 import type { Operation } from '../../observability/config.js';
 import { browserContext, escapeHtml, logoutForm } from './cookies.js';
 
@@ -112,6 +112,8 @@ export function createOnboardingHandlers(config: AccessConfiguration, sessions: 
       if (!Object.hasOwn(body, 'csrf_token')) throw new Error('invalid_request');
       sessions.csrf(context, request.get('origin'), body.csrf_token);
       const result = await onboarding.resume(context);
+      // Logs the destination's scheme and host only; the code and state stay out of the log.
+      telemetry.log('transition', 'http.resume', 'completed', { redirect: redirectFields(result.location) });
       response.set('content-security-policy', callbackRedirectCsp(result.location)).redirect(303, result.location);
     } catch (error) { sendFailure(response, error, telemetry, 'http.resume'); }
   };
