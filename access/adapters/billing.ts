@@ -35,6 +35,18 @@ export class BillingAliasInvoker implements BillingPort {
   }
 
   async invoke(call: BillingCall): Promise<BillingResult> {
+    try {
+      const result = await this.invokeBilling(call);
+      // Only non-ok outcomes are logged; the reason holds enumerated codes, never payload values.
+      if (result.outcome !== 'ok') this.telemetry.log('transition', 'lambda.invoke_billing', 'completed',
+        { reason: `${call.operation}:${result.outcome}:${String((result as { error_code?: unknown }).error_code ?? '')}` });
+      return result;
+    } catch (error) {
+      if (error instanceof BillingInvocationFailure) this.telemetry.log('error', 'lambda.invoke_billing', 'server_error', { reason: `${call.operation}:${error.kind}` });
+      throw error;
+    }
+  }
+  private async invokeBilling(call: BillingCall): Promise<BillingResult> {
     if ((call.operation === 'listPlans' || call.operation === 'createCheckout') && !call.continuationRef) {
       throw new BillingInvocationFailure('configuration');
     }

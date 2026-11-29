@@ -57,6 +57,10 @@ export function createBillingDispatcher(environment: string, supportEmail: strin
       }
     }
     validateResult(response, operation, typeof request.input.action === 'string' ? request.input.action : undefined);
+    const returned = response as { outcome?: unknown; error_code?: unknown };
+    // Non-ok outcomes are logged with enumerated codes so access failures can be traced; successes stay unlogged.
+    if (returned.outcome !== 'ok') telemetry.log('transition', `billing.${operation}` as Parameters<Telemetry['log']>[1], 'completed',
+      { reason: `${String(returned.outcome)}:${String(returned.error_code ?? '')}` });
     return response;
   });
 }
