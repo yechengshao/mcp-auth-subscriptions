@@ -90,6 +90,7 @@ Resources:
     Properties:
       Domain: !Ref DomainPrefix
       UserPoolId: !Ref UserPool
+      ManagedLoginVersion: 2
   GoogleIdentityProvider:
     Type: AWS::Cognito::UserPoolIdentityProvider
     DeletionPolicy: Retain
