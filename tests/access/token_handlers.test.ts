@@ -58,15 +58,15 @@ test('OAuth token adapter strictly dispatches form grants and keeps credential w
   assert.deepEqual(value.calls[2], { operation: 'revoke', input: { token: 'opaque_fixture', clientId: 'host_fixture', tokenTypeHint: 'refresh_token' } });
 });
 
-test('OAuth token adapter rejects unknown fields and grant types without exposing internal failures', async () => {
+test('OAuth token adapter ignores unrecognized fields, still requires its fields, and rejects unknown grant types', async () => {
   const value = fixture();
-  const extra = await invoke(value.token, { grant_type: 'refresh_token', client_id: 'host_fixture', refresh_token: 'r'.repeat(43), secret: 'not-allowed' });
-  assert.equal(extra.status, 400);
-  assert.deepEqual(extra.body, { error: 'invalid_request' });
+  const missing = await invoke(value.token, { grant_type: 'refresh_token', client_id: 'host_fixture', secret: 'ignored-field' });
+  assert.equal(missing.status, 400);
+  assert.deepEqual(missing.body, { error: 'invalid_request' });
   const unsupported = await invoke(value.token, { grant_type: 'client_credentials', client_id: 'host_fixture' });
   assert.equal(unsupported.status, 400);
   assert.deepEqual(unsupported.body, { error: 'unsupported_grant_type' });
-  assert.equal(value.calls.length, 0);
+  assert.equal(value.calls.length, 0, 'a missing required field never reaches the token service');
   const failing = { async revoke() { throw new OAuthTokenFailure(503, 'temporarily_unavailable'); } } as unknown as AccessTokens;
   const handlers = createTokenHandlers(failing, new Telemetry({ service: 'access', environment: 'test', release: 'failure_fixture' }, { sink: () => undefined }));
   const temporary = await invoke(handlers.revoke, { client_id: 'host_fixture', token: 'token_fixture' });

@@ -1,5 +1,5 @@
 import express from 'express';
-import { endpoint, stringParameters, type AccessConfiguration } from '../config.js';
+import { endpoint, knownParameters, stringParameters, type AccessConfiguration } from '../config.js';
 import { BrowserSessions, SessionFailure } from '../sessions.js';
 import { clearSessionCookies, setSessionCookies } from './cookies.js';
 
@@ -16,7 +16,8 @@ export function identityRoutes(config: AccessConfiguration, sessions: BrowserSes
     response.redirect(302, started.location);
   });
   router.get('/oauth/cognito/callback', async (request, response) => {
-    const parameters = stringParameters(request.query, ['state', 'code', 'error', 'error_description', 'iss']);
+    const callbackFields = ['state', 'code', 'error', 'error_description', 'iss'];
+    const parameters = stringParameters(knownParameters(request.query, callbackFields), callbackFields);
     try {
       const result = await sessions.callback(request.headers.cookie, parameters);
       setSessionCookies(config, sessions, response, result);

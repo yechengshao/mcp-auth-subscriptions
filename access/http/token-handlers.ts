@@ -1,11 +1,12 @@
 import type { RequestHandler } from 'express';
+import { knownParameters } from '../config.js';
 import type { Telemetry } from '../../observability/telemetry.js';
 import { AccessTokens, OAuthTokenFailure } from '../tokens.js';
 
 function form(value: unknown, allowed: string[], required: string[]): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new OAuthTokenFailure(400, 'invalid_request');
   const result: Record<string, string> = {};
-  for (const [name, field] of Object.entries(value)) {
+  for (const [name, field] of Object.entries(knownParameters(value, allowed) as Record<string, unknown>)) {
     if (!allowed.includes(name) || typeof field !== 'string' || field.length > 4096 || !field.length) {
       throw new OAuthTokenFailure(400, 'invalid_request');
     }

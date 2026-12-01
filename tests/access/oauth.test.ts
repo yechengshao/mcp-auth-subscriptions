@@ -505,3 +505,11 @@ test('the page policy lets forms redirect to Stripe Checkout and nowhere else', 
   const policy = responseHeader(response, 'content-security-policy') ?? '';
   assert.match(policy, /form-action 'self' https:\/\/checkout\.stripe\.com(;|$)/);
 });
+
+test('the token endpoint ignores unrecognized fields instead of refusing the request', async () => {
+  const value = await fixture();
+  const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: 'any_client_1', code: 'unknown_code_fixture',
+    redirect_uri: 'https://app.example.invalid/callback', code_verifier: 'v'.repeat(43), resource: config.resource, ui_locales: 'en-US' });
+  const token = await invoke(value.handler, 'POST', '/token', { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+  assert.notEqual(JSON.parse(token.body!).error, 'invalid_request');
+});

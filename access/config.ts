@@ -55,6 +55,12 @@ export function validateAccessConfiguration(input: unknown): AccessConfiguration
   return structuredClone({ ...input, cognito }) as unknown as AccessConfiguration;
 }
 
+/** Keeps only the parameters a handler uses. RFC 6749 says unrecognized parameters are ignored. */
+export function knownParameters(input: unknown, allowed: string[]): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  return Object.fromEntries(Object.entries(input).filter(([key]) => allowed.includes(key)));
+}
+
 export function stringParameters(input: unknown, allowed: string[]): Record<string, string> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid_request');
   const result: Record<string, string> = {};
@@ -100,9 +106,7 @@ export function callbackRedirectCsp(location: string): string {
 export function authorizeParameters(config: AccessConfiguration, input: unknown) {
   const allowed = ['response_type','client_id','redirect_uri','resource','scope','state','code_challenge','code_challenge_method'];
   // RFC 6749 says unrecognized parameters are ignored; clients such as ChatGPT send extras like ui_locales.
-  const known = input && typeof input === 'object' && !Array.isArray(input)
-    ? Object.fromEntries(Object.entries(input).filter(([key]) => allowed.includes(key))) : input;
-  const value = stringParameters(known, allowed);
+  const value = stringParameters(knownParameters(input, allowed), allowed);
   if (!registeredClientIdPattern.test(value.client_id ?? '') || value.response_type !== 'code' || !redirectUriAllowed(value.redirect_uri) ||
       value.resource !== config.resource || !value.state || value.state.length > 2048 || value.code_challenge_method !== 'S256' ||
       !s256ChallengePattern.test(value.code_challenge ?? '') ||
