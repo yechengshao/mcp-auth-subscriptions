@@ -50,3 +50,9 @@ test('the client ID must still be well formed, and the redirect URI must be HTTP
 test('the access configuration no longer accepts a client list', () => {
   assert.throws(() => validateAccessConfiguration({ ...JSON.parse(JSON.stringify({ environment: 'test' })), clients: [] }), /invalid_access_configuration/);
 });
+
+test('unrecognized authorization parameters such as ui_locales are ignored, not refused', () => {
+  const accepted = authorizeParameters(config, request({ ui_locales: 'en-US' }));
+  assert.equal(accepted.redirect_uri, request().redirect_uri);
+  assert.deepEqual(accepted.scopes, ['openid', 'mcp:invoke']);
+});

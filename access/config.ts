@@ -98,7 +98,11 @@ export function callbackRedirectCsp(location: string): string {
 }
 
 export function authorizeParameters(config: AccessConfiguration, input: unknown) {
-  const value = stringParameters(input, ['response_type','client_id','redirect_uri','resource','scope','state','code_challenge','code_challenge_method']);
+  const allowed = ['response_type','client_id','redirect_uri','resource','scope','state','code_challenge','code_challenge_method'];
+  // RFC 6749 says unrecognized parameters are ignored; clients such as ChatGPT send extras like ui_locales.
+  const known = input && typeof input === 'object' && !Array.isArray(input)
+    ? Object.fromEntries(Object.entries(input).filter(([key]) => allowed.includes(key))) : input;
+  const value = stringParameters(known, allowed);
   if (!registeredClientIdPattern.test(value.client_id ?? '') || value.response_type !== 'code' || !redirectUriAllowed(value.redirect_uri) ||
       value.resource !== config.resource || !value.state || value.state.length > 2048 || value.code_challenge_method !== 'S256' ||
       !s256ChallengePattern.test(value.code_challenge ?? '') ||
