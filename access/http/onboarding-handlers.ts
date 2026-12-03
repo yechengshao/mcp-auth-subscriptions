@@ -6,6 +6,7 @@ import { BrowserSessions, SessionFailure, type BrowserContext } from '../session
 import { redirectFields, type Telemetry } from '../../observability/telemetry.js';
 import type { Operation } from '../../observability/config.js';
 import { browserContext, escapeHtml, logoutForm } from './cookies.js';
+import { pageFontCsp, pageFontHead } from './page-style.js';
 
 function safeJson(value: unknown) { return JSON.stringify(value).replace(/</g, '\\u003c'); }
 
@@ -15,8 +16,8 @@ function statusDocument(config: AccessConfiguration, context: BrowserContext): {
   const resumeUrl = escapeHtml(endpoint(config, '/onboarding/resume'));
   const csrf = escapeHtml(context.csrf);
   const script = `(function(){const f=document.getElementById('resume');const message=document.getElementById('message');let attempts=0;let timer;async function check(){clearTimeout(timer);try{const token=f.querySelector('input[name="csrf_token"]').value;const r=await fetch(${statusUrl},{method:'POST',credentials:'same-origin',headers:{accept:'application/json','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:token})});const s=await r.json();if(s.state==='checkout_ready'&&typeof s.checkout_url==='string'){location.assign(s.checkout_url);return;}if(s.state==='activation_ready'){f.submit();return;}if(s.state==='completed'){message.textContent='This connection has already completed. Return to your AI client and reconnect if needed.';return;}if(s.state==='payment_failed'){message.textContent='Payment was not completed. Return to your AI client and reconnect to try again.';return;}if(r.status===409||r.status===403){message.textContent='This sign-in attempt expired. Return to your AI client and reconnect to restart.';return;}}catch(_){}attempts++;if(attempts>=12){message.textContent='This is taking longer than expected. Use the button to safely retry.';return;}timer=setTimeout(check,Math.min(2000*Math.pow(2,Math.min(attempts-1,4)),30000));}f.addEventListener('submit',function(event){event.preventDefault();attempts=0;check();});timer=setTimeout(check,0);})();`;
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Activating access</title><body><main><h1 id="message">Payment or access activation is still processing</h1><p>This page checks your access status. You will continue to your AI client when it is ready.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button type="submit">Check and continue</button></form>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
-  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude:; frame-ancestors 'none'; base-uri 'none'` };
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Activating access</title><body><main><h1 id="message">Payment or access activation is still processing</h1><p>This page checks your access status. You will continue to your AI client when it is ready.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button type="submit">Check and continue</button></form>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
+  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude:; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
 function sendFailure(response: Response, error: unknown, telemetry: Telemetry, operation: Operation): void {
@@ -66,8 +67,8 @@ function renderPlanPage(config: AccessConfiguration, context: BrowserContext,
     if (!options) continue;
     forms.push(`<form method="post" action="${escapeHtml(endpoint(config, '/billing/checkout'))}"><input type="hidden" name="csrf_token" value="${escapeHtml(context.csrf)}"><input type="hidden" name="plan_id" value="${escapeHtml(plan.plan_id)}"><input type="hidden" name="catalog_version" value="${escapeHtml(catalogVersion)}"><h2>${escapeHtml(plan.name)}</h2>${typeof plan.description === 'string' ? `<p>${escapeHtml(plan.description)}</p>` : ''}${options}</form>`);
   }
-  if (!forms.length) return `<!doctype html><html lang="en"><meta charset="utf-8"><body><h1>No plans are available</h1><p>Please try again later.</p>${logoutForm(config, context)}</body></html>`;
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Choose a plan</title><body><main><h1>Choose your plan</h1><p>Select a plan and term. Payment is handled by Stripe.</p>${forms.join('')}${logoutForm(config, context)}</main></body></html>`;
+  if (!forms.length) return `<!doctype html><html lang="en"><meta charset="utf-8">${pageFontHead}<body><h1>No plans are available</h1><p>Please try again later.</p>${logoutForm(config, context)}</body></html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Choose a plan</title><body><main><h1>Choose your plan</h1><p>Select a plan and term. Payment is handled by Stripe.</p>${forms.join('')}${logoutForm(config, context)}</main></body></html>`;
 }
 
 /** HTTP adapters only: session/CSRF checks, bounded input parsing, and safe response rendering. */

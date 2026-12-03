@@ -10,6 +10,7 @@ import { managementRoutes } from './http/management-routes.js';
 import { oauthRoutes } from './http/oauth-routes.js';
 import { registrationRoutes } from './http/registration-routes.js';
 import type { OAuthExtension } from './http/types.js';
+import { pageFontCsp } from './http/page-style.js';
 export type { OAuthExtension } from './http/types.js';
 
 /** Compose the HTTP boundary from focused protocol, browser and management routers. */
@@ -30,7 +31,7 @@ export async function createAccessApp(input: AccessConfiguration, sessions: Brow
       // Browsers send Origin: null on form posts under no-referrer; this policy keeps a real Origin for the CSRF check.
       'referrer-policy': 'strict-origin-when-cross-origin',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com; base-uri 'none'",
+      'content-security-policy': `default-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com; ${pageFontCsp}; base-uri 'none'`,
     });
     next();
   });
