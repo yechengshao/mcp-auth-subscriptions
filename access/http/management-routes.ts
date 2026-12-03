@@ -3,6 +3,7 @@ import { endpoint, type AccessConfiguration } from '../config.js';
 import { BrowserSessions } from '../sessions.js';
 import type { OAuthExtension } from './types.js';
 import { browserContext, logoutForm, escapeHtml } from './cookies.js';
+import { pageFontHead } from './page-style.js';
 
 export function managementRoutes(config: AccessConfiguration, sessions: BrowserSessions, extension?: OAuthExtension) {
   const router = express.Router();
@@ -17,7 +18,7 @@ export function managementRoutes(config: AccessConfiguration, sessions: BrowserS
       response.status(403).json({ error: 'subscription_required', message: 'Reconnect from your AI client to select a plan.' });
       return;
     }
-    response.type('html').send(`<!doctype html><html><body><h1>Subscription</h1><p>Plan: ${escapeHtml(entitlement.plan_id)}</p><p>Paid through (UTC epoch): ${escapeHtml(entitlement.valid_until)}</p>${logoutForm(config, context)}</body></html>`);
+    response.type('html').send(`<!doctype html><html><meta charset="utf-8">${pageFontHead}<body><h1>Subscription</h1><p>Plan: ${escapeHtml(entitlement.plan_id)}</p><p>Paid through (UTC epoch): ${escapeHtml(entitlement.valid_until)}</p>${logoutForm(config, context)}</body></html>`);
   });
   if (extension) {
     router.get('/billing/plans', extension.plans);
@@ -32,7 +33,7 @@ export function managementRoutes(config: AccessConfiguration, sessions: BrowserS
     if (!context) return;
     if (context.session.purpose !== 'onboarding') { response.redirect(303, endpoint(config, '/billing')); return; }
     if (extension) { await extension.onboarding(context, request, response); return; }
-    response.status(503).set('retry-after', '5').type('html').send(`<!doctype html><html><body><h1>Connection setup</h1><p>Connection setup is temporarily unavailable. Try again later.</p>${logoutForm(config, context)}</body></html>`);
+    response.status(503).set('retry-after', '5').type('html').send(`<!doctype html><html><meta charset="utf-8">${pageFontHead}<body><h1>Connection setup</h1><p>Connection setup is temporarily unavailable. Try again later.</p>${logoutForm(config, context)}</body></html>`);
   });
   return router;
 }
