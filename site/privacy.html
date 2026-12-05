@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy — Pivotra</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1d1d1f; --muted:#5f6368; --bg:#ffffff; --line:#e3e3e8; --accent:#1a5fb4; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f2f2f5; --muted:#a8a8b3; --bg:#16161a; --line:#2c2c33; --accent:#7fb2ff; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:system-ui, -apple-system, 'Segoe UI', sans-serif; line-height:1.6; }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  nav { border-bottom:1px solid var(--line); padding:12px 16px; }
+  nav a { margin-right:16px; color:var(--accent); text-decoration:none; }
+  h1 { font-size:1.9rem; margin:.6em 0 .3em; }
+  h2 { font-size:1.2rem; margin-top:1.8em; }
+  .note { color:var(--muted); font-size:.9rem; }
+  footer { border-top:1px solid var(--line); margin-top:40px; padding-top:16px; color:var(--muted); font-size:.9rem; }
+</style>
+<nav>
+  <a href="/">Home</a>
+  <a href="/support.html">Support and setup</a>
+  <a href="/privacy.html">Privacy</a>
+  <a href="/terms.html">Terms</a>
+</nav>
+<main>
+  <h1>Privacy policy</h1>
+  <p class="note">Last updated: [date]. This draft must be reviewed by counsel before publication.</p>
+
+  <h2>Who we are</h2>
+  <p>Yecheng Shao operates Pivotra (the "Service"). Contact: <a href="mailto:shaoyecheng@gmail.com">shaoyecheng@gmail.com</a>.</p>
+
+  <h2>What we collect</h2>
+  <ul>
+    <li><strong>Account data:</strong> the email address and sign-in identifier that you use to sign in. Sign-in is handled by Amazon Cognito, optionally with Google.</li>
+    <li><strong>Subscription data:</strong> your chosen plan, term and validity dates, and order status. Payment card details are entered into Stripe and are not stored by us. We keep Stripe identifiers, such as checkout session and payment status, to confirm payments.</li>
+    <li><strong>Connection data:</strong> the AI client you connected (for example, Claude or ChatGPT) and the authorization records needed to keep you signed in. We store these as hashed or opaque identifiers.</li>
+    <li><strong>Operational logs:</strong> time, request and correlation identifiers, the name of the tool that was called, and whether it succeeded. We do not log tool arguments or the market data returned.</li>
+  </ul>
+
+  <h2>What we return to your AI client</h2>
+  <p>Tool responses contain market data for the request you made. They should not contain your email address or internal identifiers. [Confirm this against the live tool responses before publication.]</p>
+
+  <h2>How we use data</h2>
+  <p>We use data to sign you in, provide the Service, process payments, prevent misuse, answer support requests, and meet legal obligations. We do not sell personal data. [Confirm whether any analytics or advertising tools are used.]</p>
+
+  <h2>Service providers</h2>
+  <p>We rely on Amazon Web Services (hosting, storage and logs), Amazon Cognito (sign-in), Stripe (payments) and Google (optional sign-in). Each receives only the data it needs for its function.</p>
+
+  <h2>Retention</h2>
+  <p>[Account data: retained while the account is active and for [N] days after closure.] [Billing records: retained for [N] years to meet tax and accounting rules.] [Operational logs: retained for [N] days.] [Confirm each period against the deployed settings.]</p>
+
+  <h2>Your choices</h2>
+  <p>You can ask us to access, correct or delete your personal data by emailing <a href="mailto:shaoyecheng@gmail.com">shaoyecheng@gmail.com</a>. Where required by law, you can also object to processing or request a copy of your data.</p>
+
+  <h2>Security</h2>
+  <p>We use encryption in transit, access controls, and signed, short-lived access tokens. No system is completely secure.</p>
+
+  <h2>Changes</h2>
+  <p>We will post changes on this page and update the date above. If the change is material, we will tell you by email.</p>
+
+  <footer>
+    <p>Yecheng Shao · <a href="mailto:shaoyecheng@gmail.com">shaoyecheng@gmail.com</a></p>
+  </footer>
+</main>
+</html>
