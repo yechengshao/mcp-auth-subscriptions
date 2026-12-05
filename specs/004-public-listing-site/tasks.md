@@ -43,7 +43,7 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 ## Phase 5: Verification
 
 - [ ] V001 Check each page returns HTTP 200 over HTTPS on the chosen domain, from a private window. Covers FR-002. Depends on: P004.
-- [ ] V002 Search the deployed HTML for placeholders, the old product name, and any external origin other than `fonts.cdnfonts.com`. Check: no matches.
+- [ ] V002 Search the deployed HTML for placeholders, the old product name, and any external origin (the site loads no external resources). Check: no matches.
 - [ ] V003 Confirm the privacy and terms URLs load and the support email link works. Covers acceptance check 1 in spec 004.
 - [ ] V004 Record the four public URLs in this file for use in the directory forms. Depends on: V001–V003.
 
