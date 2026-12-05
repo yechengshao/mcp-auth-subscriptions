@@ -122,3 +122,17 @@ Every form still rejects credentials, fragments, wildcards and URIs longer than 
 Reason: the Claude client registers both a `claude://` redirect and a loopback `http://localhost` redirect. Under the HTTPS-only rule, registration rejected the whole request, so sign-in failed before it began. Cognito needs no change, because it only returns the browser to this service's own callback.
 
 Accepted risk, recorded by the owner: loopback and custom-scheme redirects are reachable by local software on the user's computer, so a local program can receive a code for a sign-in the user started. The code is single-use, PKCE-bound and sent only to the URI it was issued for, so a program without the PKCE verifier cannot redeem it.
+
+## Amendment: hosted typography on access pages (2026-12-05)
+
+The access HTML pages (sign-in status, plan selection, subscription, upgrade review, support and connection setup) load one shared stylesheet, `https://fonts.cdnfonts.com/css/scribouille`, and the font files it references. No other external origin is added.
+
+- Each page's CSP adds `style-src 'sha256-…' https://fonts.cdnfonts.com` and `font-src https://fonts.cdnfonts.com`. The hash covers the single inline rule that sets the body font. The global default policy carries the same two directives.
+- All other directives are unchanged, including `form-action` on the callback redirect, which still allows only the redirect origin.
+- Token, authorize and callback behavior is unchanged. The font is presentation only and carries no tokens, codes or user data.
+
+Reason: a consistent brand on the sign-in and subscription pages the user sees during sign-in.
+
+Accepted risk, to be recorded by the owner: the browser sends the visitor's IP address and referrer to the font host when a page loads. Self-hosting the font from the access origin would remove this, at the cost of serving the font file from the access runtime.
+
+Status: applied to `access/http/page-style.ts` and the page policies in commit `3a076fb`, merged to `main` in `d0a86a2`, and deployed to test under release `access-2026-12-03.1`.
