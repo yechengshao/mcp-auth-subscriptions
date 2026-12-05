@@ -1,0 +1,60 @@
+# Tasks 004: Public listing site
+
+**Updated**: 2026-12-05 · **Status**: Draft, not started. Waiting on owner approval of spec 004 and the decisions in D001–D004.
+
+Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this folder. Do not change access or billing code or templates in this feature. Each task ends with a visible check: a file, a test output, a URL, or a recorded decision.
+
+## Phase 0: Decisions (owner)
+
+- [ ] D001 Choose the public domain for the site (not `tradingview.chat`) and confirm the operator will own it. Covers FR-010.
+- [ ] D002 Confirm the product name Pivotra after trademark and directory clearance (USPTO search for PIVOTRA in classes 9 and 42, WHOIS for the chosen domain, and the Claude and ChatGPT directories).
+- [ ] D003 Provide the country, the refund policy and the retention periods for the terms and privacy pages. Covers FR-003 and FR-005.
+- [ ] D004 Decide whether the operator stays an individual or forms a company. Update the operator line on all pages if it changes.
+
+## Phase 1: Content
+
+- [ ] C001 Replace every bracketed placeholder in `site/*.html` once D003 and D004 are answered. Covers FR-008. Check: `grep -rn "\[" site/` returns nothing except intended text.
+- [ ] C002 Replace the placeholder support and privacy addresses with a dedicated forwarding address, or confirm shaoyecheng@gmail.com is acceptable as public contact. Covers FR-003 and FR-007. Depends on: D001.
+- [ ] C003 Verify the privacy policy against live tool responses. Run a sample of tool calls through the access endpoint and confirm no email, session, trace or request identifier is returned. Record the result in this file. Covers FR-004.
+- [ ] C004 Confirm the Claude and ChatGPT menu paths on `support.html` against the current client releases, and update the steps. Covers FR-007.
+- [ ] C005 Check that home and terms pages name the independence notice correctly and that no page implies a partnership with TradingView, Anthropic or OpenAI. Covers FR-006.
+- [ ] C006 Test the four pages in light and dark modes and at phone width (16px gutter, no horizontal scroll), using a headless browser screenshot at deviceScaleFactor 2. Covers FR-009.
+
+## Phase 2: Review
+
+- [ ] R001 Send the privacy policy and terms to counsel for review, and record the outcome and any changes. Covers FR-003 and FR-005.
+- [ ] R002 Owner review of all four pages against spec 004, with the review recorded in this file. Depends on: C001–C006, R001.
+
+## Phase 3: Infrastructure
+
+- [ ] I001 Write `infra/site/site.yaml`: private S3 bucket with Block Public Access, CloudFront distribution with origin access control, ACM certificate in `us-east-1`, and Route 53 alias record for the chosen domain. Covers FR-002 and FR-012. Depends on: D001.
+- [ ] I002 Add the least-privilege deployment role to the template, allowing `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket` on the bucket, and `cloudfront:CreateInvalidation` on the distribution only. Trust only the repository's `site-publish` environment through OIDC. Covers FR-012. Depends on: I001.
+- [ ] I003 Validate the template with `cfn-lint` (or the AWS validation call) and review the output. Check: zero errors.
+- [ ] I004 Create a change set for `site` in `ca-central-1`, review it, and deploy only after owner approval. Check: stack reaches `CREATE_COMPLETE` and the ACM certificate status is `ISSUED`. Depends on: I003, D001.
+- [ ] I005 Record the stack outputs (bucket name, distribution ID, role ARN) in this file. The bucket and distribution IDs are not secrets. Do not record any key or token.
+
+## Phase 4: Publication
+
+- [ ] P001 Write `.github/workflows/publish-site.yml`: triggers on `main` when `site/**` changes and on manual dispatch; uses OIDC with the role from I002; runs in the `site-publish` environment; runs `aws s3 sync site/ s3://<bucket> --delete` and a CloudFront invalidation for `/*`. Covers FR-011.
+- [ ] P002 Create the `site-publish` GitHub environment with the owner as required reviewer, and set the role ARN, bucket and distribution as environment variables. Covers FR-011. Depends on: I005.
+- [ ] P003 Add a workflow test: a dry run (`aws s3 sync --dryrun`) on a pull request, with no upload. Check: the dry-run lists the four files only.
+- [ ] P004 Run the publish workflow from `main` after the owner approves the environment. Check: the run succeeds and each uploaded file matches its local SHA-256 hash.
+
+## Phase 5: Verification
+
+- [ ] V001 Check each page returns HTTP 200 over HTTPS on the chosen domain, from a private window. Covers FR-002. Depends on: P004.
+- [ ] V002 Search the deployed HTML for placeholders, the old product name, and any external origin other than `fonts.cdnfonts.com`. Check: no matches.
+- [ ] V003 Confirm the privacy and terms URLs load and the support email link works. Covers acceptance check 1 in spec 004.
+- [ ] V004 Record the four public URLs in this file for use in the directory forms. Depends on: V001–V003.
+
+## Phase 6: Listing submission
+
+- [ ] S001 Prepare the Claude connector submission: listing copy, icon, support contact, documentation URL and privacy policy URL, using the public URLs from V004. Confirm with the owner before submitting. Covers acceptance check 4.
+- [ ] S002 Prepare the ChatGPT plugin submission: plugin ZIP with `mcp.json` and `plugin.json`, five positive and three negative test cases, the video walkthrough, release notes, and a reviewer test account with a paid or sandbox entitlement. Confirm with the owner before submitting. Depends on: D002, the access service on live billing decision.
+- [ ] S003 Confirm the reviewer test account works from outside the company network, without MFA. Covers the ChatGPT rejection reason on sign-in.
+- [ ] S004 Submit each listing only after the owner approves it. Record the submission date and status in this file.
+
+## Open items
+
+- Live billing and the live Stripe switch are outside this spec. S002 depends on that decision.
+- TradingView data licensing must be confirmed before the listing goes live. It is not a task here, but it blocks S004.
