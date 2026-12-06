@@ -8,7 +8,7 @@ Provide the public, HTTPS pages that the Claude connector directory and the Chat
 
 ## Scope and decisions
 
-- **Product name:** Pivotra. The `.com` domain is listed for sale, so the domain choice is open (see FR-010). The trademark and domain clearance is not complete.
+- **Product name:** Chartivex. The public domain is `chartivex.market`, registered by the operator. The trademark and directory clearance is not complete.
 - **Operator:** Yecheng Shao, as an individual, until the owner decides to form a company. The pages must name the operator, and the name must match the Stripe account.
 - **Contact:** shaoyecheng@gmail.com for support and privacy. A dedicated forwarding address is preferred before publication.
 - **Hosting:** a private S3 bucket behind CloudFront, with an ACM certificate in `us-east-1` and a Route 53 record. The template lives at `infra/site/site.yaml` (not yet written).
@@ -26,7 +26,7 @@ Provide the public, HTTPS pages that the Claude connector directory and the Chat
 - **FR-007:** The support page gives setup steps for Claude and ChatGPT, with the server address `https://access.tradingview.chat/mcp`, plus common problems and a support contact. Menu paths are checked against the current client releases before publication.
 - **FR-008:** No placeholder text remains. Every bracketed `[ ]` value is replaced or removed before publication.
 - **FR-009:** Pages render in light and dark modes and at phone width without horizontal scrolling.
-- **FR-010:** The domain is chosen and owned by the operator before deployment. Using `tradingview.chat` as the brand domain is not allowed.
+- **FR-010:** The public domain is `chartivex.market`, owned by the operator. Using `tradingview.chat` as the brand domain is not allowed.
 - **FR-011:** Publication runs only from `main`, after the owner approves the `site-publish` environment. Each publication invalidates the CloudFront cache.
 - **FR-012:** The bucket is private. Only CloudFront can read it, and the deployment role can write only to that bucket and invalidate that distribution.
 
@@ -40,7 +40,6 @@ Provide the public, HTTPS pages that the Claude connector directory and the Chat
 
 ## Open decisions
 
-- Domain for the site and the public brand (FR-010).
-- Trademark and directory clearance for Pivotra.
+- Trademark and directory clearance for Chartivex, and the domain chartivex.market (see D002).
 - Country for the governing-law clause, and the refund and retention terms.
 - Whether the operator remains an individual or a company is formed.

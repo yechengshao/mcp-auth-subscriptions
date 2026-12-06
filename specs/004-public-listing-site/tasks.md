@@ -6,8 +6,8 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 
 ## Phase 0: Decisions (owner)
 
-- [ ] D001 Choose the public domain for the site (not `tradingview.chat`) and confirm the operator will own it. Covers FR-010.
-- [ ] D002 Confirm the product name Pivotra after trademark and directory clearance (USPTO search for PIVOTRA in classes 9 and 42, WHOIS for the chosen domain, and the Claude and ChatGPT directories).
+- [x] D001 Public domain is `chartivex.market`, registered by the operator (recorded 2026-12-06). Covers FR-010. Still to confirm: WHOIS shows the operator as registrant with privacy on, and the DNS host (Route 53 zone or nameserver delegation) for I001.
+- [ ] D002 Confirm the product name Chartivex after trademark and directory clearance (USPTO search for CHARTIVEX in classes 9 and 42, WHOIS for chartivex.market, and the Claude and ChatGPT directories).
 - [ ] D003 Provide the country, the refund policy and the retention periods for the terms and privacy pages. Covers FR-003 and FR-005.
 - [ ] D004 Decide whether the operator stays an individual or forms a company. Update the operator line on all pages if it changes.
 
