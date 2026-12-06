@@ -72,9 +72,9 @@ test('Access release workflows are manual, main-only and keep publishing separat
   assert.match(authorizerWorkflow, /workflow_dispatch:/);
   assert.match(authorizerWorkflow, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(authorizerWorkflow, /environment: authorizer-publish/);
-  assert.match(authorizerWorkflow, /npm run package:authorizer/);
-  assert.match(authorizerWorkflow, /aws s3api put-object/);
-  assert.match(authorizerWorkflow, /s3_version_id/);
+  assert.match(authorizerWorkflow, /npm run build:authorizer/);
+  assert.match(authorizerWorkflow, /sam package /);
+  assert.match(authorizerWorkflow, /authorizer-release\.json/);
   for (const workflow of [imageWorkflow, authorizerWorkflow]) {
     assert.doesNotMatch(workflow, /aws cloudformation deploy|lambda:UpdateFunctionCode|dynamodb:|aws lambda update-function-code/);
     assert.match(workflow, /id-token: write/);

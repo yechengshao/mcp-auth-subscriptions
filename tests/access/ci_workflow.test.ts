@@ -12,10 +12,10 @@ function job(name: string): string {
 }
 test('the isolated access job fails without lockfiles and runs only the access suites before packaging the authorizer', () => {
   const access = job('access');
-  assert.ok(access.includes('test -f package-lock.json && test -f authorizer/package-lock.json'));
+  assert.ok(access.includes('test -f package-lock.json'));
   assert.ok(access.includes('run: npm run check:access'));
   assert.equal(/run: npm run check\s*$/m.test(access), false, 'the access job must not run the full suite');
-  const order = ['npm ci\n', 'npm run check:access', 'npm ci --prefix authorizer --omit=dev', 'npm run package:authorizer', 'unzip -t .artifacts/authorizer.zip', 'cfn-lint infra/access/*.yaml'];
+  const order = ['npm ci\n', 'npm run check:access', 'npm run build:authorizer', 'sam validate', 'cfn-lint infra/access/*.yaml'];
   let position = -1;
   for (const step of order) { const next = access.indexOf(step, position + 1); assert.ok(next > position, `${step} is missing or out of order`); position = next; }
 });

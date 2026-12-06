@@ -12,7 +12,7 @@ test('producers publish their consumer-facing values under the /mcp/<environment
 
   const authorizer = parameterOf(load('infra/access/authorizer.yaml'), 'AliasParameter');
   assert.deepEqual(authorizer.Name, { 'Fn::Sub': '/mcp/${Environment}/authorizer/alias-arn' });
-  assert.deepEqual(authorizer.Value, { Ref: 'Alias' });
+  assert.deepEqual(authorizer.Value, { Ref: 'FunctionAliaslive' });
 
   const gateway = load('infra/access/gateway.yaml');
   assert.deepEqual(parameterOf(gateway, 'UsagePlanIdParameter').Name, { 'Fn::Sub': '/mcp/${Environment}/access-api/usage-plan-id' });

@@ -1,4 +1,4 @@
-name: Publish native authorizer ZIP
+name: Publish authorizer SAM package
 on:
   workflow_dispatch:
     inputs:
@@ -24,22 +24,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm ci --prefix authorizer --omit=dev
-      - run: npm run package:authorizer
-      - name: Verify package checksum and runtime metadata before publication
-        run: |
-          node --input-type=module <<'NODE'
-          import { createHash } from 'node:crypto';
-          import { readFileSync } from 'node:fs';
-          const archive = readFileSync('.artifacts/authorizer.zip');
-          const metadata = JSON.parse(readFileSync('.artifacts/authorizer.zip.metadata.json', 'utf8'));
-          const sha256 = createHash('sha256').update(archive);
-          if (metadata.runtime !== 'nodejs24.x' || metadata.architecture !== 'arm64' ||
-              metadata.packageSha256Hex !== sha256.digest('hex') ||
-              metadata.packageSha256Base64 !== createHash('sha256').update(archive).digest('base64')) {
-            throw new Error('authorizer_package_metadata_mismatch');
-          }
-          NODE
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check aws-sam-cli==1.174.1
+      - run: npm run build:authorizer
       - name: Validate release inputs
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -59,64 +48,45 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AUTHORIZER_PUBLISH_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-      - name: Upload versioned authorizer artifact
-        id: upload
+      - name: Package and upload the authorizer with SAM
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
           ARTIFACT_BUCKET: ${{ vars.AUTHORIZER_ARTIFACT_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
           SOURCE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          ATTEMPT_KEY="access/authorizer/${RELEASE_TAG}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          PACKAGE_SHA="$(node --input-type=module -e "import {readFileSync} from 'node:fs'; process.stdout.write(JSON.parse(readFileSync('.artifacts/authorizer.zip.metadata.json')).packageSha256Base64)")"
-          VERSION_ID="$(aws s3api put-object --bucket "$ARTIFACT_BUCKET" --key "$ATTEMPT_KEY/authorizer.zip" --body .artifacts/authorizer.zip --checksum-algorithm SHA256 --query VersionId --output text)"
-          test -n "$VERSION_ID" && test "$VERSION_ID" != "None" && test "$VERSION_ID" != "null"
-          export ATTEMPT_KEY VERSION_ID PACKAGE_SHA
+          PREFIX="access/authorizer/${RELEASE_TAG}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sam package --template-file .aws-sam/build/template.yaml --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "$PREFIX" --region "$AWS_REGION" --output-template-file .artifacts/authorizer-packaged.json
+          export PREFIX
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFileSync, writeFileSync } from 'node:fs';
-          const metadata = JSON.parse(readFileSync('.artifacts/authorizer.zip.metadata.json', 'utf8'));
+          const packagedText = readFileSync('.artifacts/authorizer-packaged.json', 'utf8');
+          const packaged = JSON.parse(packagedText);
+          const fn = packaged.Resources.Function;
+          const codeUri = fn.Properties.CodeUri;
+          if (!/^s3:\/\/[^/]+\/.+/.test(codeUri)) throw new Error('authorizer_package_location_missing');
+          const [, bucket, key] = codeUri.match(/^s3:\/\/([^/]+)\/(.+)$/);
           const evidence = {
-            schema_version: 1,
+            schema_version: 2,
             component: 'authorizer',
-            runtime: metadata.runtime,
-            architecture: metadata.architecture,
+            runtime: fn.Properties.Runtime,
+            architecture: fn.Properties.Architectures[0],
             release_tag: process.env.RELEASE_TAG,
             source_commit: process.env.SOURCE_COMMIT,
-            s3_bucket: process.env.ARTIFACT_BUCKET,
-            s3_key: process.env.ATTEMPT_KEY + '/authorizer.zip',
-            s3_version_id: process.env.VERSION_ID,
-            package_sha256_base64: process.env.PACKAGE_SHA,
-            source_sha256: metadata.sourceSha256,
-            lock_sha256: metadata.authorizerLockSha256,
-            build_config_sha256: metadata.buildConfigSha256,
-            package_sha256_hex: createHash('sha256').update(readFileSync('.artifacts/authorizer.zip')).digest('hex')
+            s3_bucket: bucket,
+            s3_key: key,
+            packaged_template_sha256_base64: createHash('sha256').update(packagedText).digest('base64')
           };
-          if (!evidence.s3_version_id || evidence.s3_version_id === 'None' ||
-              createHash('sha256').update(readFileSync('.artifacts/authorizer.zip')).digest('base64') !== evidence.package_sha256_base64) {
-            throw new Error('authorizer_artifact_evidence_mismatch');
-          }
+          if (evidence.runtime !== 'nodejs24.x' || evidence.architecture !== 'arm64') throw new Error('authorizer_runtime_mismatch');
           writeFileSync('.artifacts/authorizer-release.json', `${JSON.stringify(evidence, null, 2)}\n`);
           NODE
-          echo "artifact_key=$ATTEMPT_KEY/authorizer.zip" >> "$GITHUB_OUTPUT"
-          echo "artifact_version=$VERSION_ID" >> "$GITHUB_OUTPUT"
-          echo "package_sha256=$PACKAGE_SHA" >> "$GITHUB_OUTPUT"
-      - name: Publish authorizer release location to SSM
-        env:
-          ARTIFACT_BUCKET: ${{ vars.AUTHORIZER_ARTIFACT_BUCKET }}
-          ARTIFACT_KEY: ${{ steps.upload.outputs.artifact_key }}
-          ARTIFACT_VERSION: ${{ steps.upload.outputs.artifact_version }}
-          AWS_REGION: ${{ vars.AWS_REGION }}
-          PACKAGE_SHA: ${{ steps.upload.outputs.package_sha256 }}
-        run: |
-          set -euo pipefail
-          test -n "$PACKAGE_SHA"
-          aws ssm put-parameter --region "$AWS_REGION" --name "/mcp/test/authorizer/artifact-bucket" --type String --value "$ARTIFACT_BUCKET" --overwrite
-          aws ssm put-parameter --region "$AWS_REGION" --name "/mcp/test/authorizer/artifact-key" --type String --value "$ARTIFACT_KEY" --overwrite
-          aws ssm put-parameter --region "$AWS_REGION" --name "/mcp/test/authorizer/artifact-version" --type String --value "$ARTIFACT_VERSION" --overwrite
-          aws ssm put-parameter --region "$AWS_REGION" --name "/mcp/test/authorizer/artifact-sha256" --type String --value "$PACKAGE_SHA" --overwrite
       - uses: actions/upload-artifact@v4
         with:
           name: authorizer-release-${{ inputs.release_tag }}
-          path: .artifacts/authorizer-release.json
+          path: |
+            .artifacts/authorizer-release.json
+            .artifacts/authorizer-packaged.json
           if-no-files-found: error

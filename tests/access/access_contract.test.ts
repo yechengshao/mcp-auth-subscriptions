@@ -39,8 +39,8 @@ test('Cognito create-mode template retains a self-registering public code-flow c
 });
 test('prepared authorizer function has only the telemetry role and no public or service invoke surface', () => {
   const template = JSON.parse(readFileSync('infra/access/authorizer.yaml', 'utf8'));
-  // Five resources: role, function, version, alias and the published alias parameter (publish-only, no grant).
-  assert.equal(Object.keys(template.Resources).length, 5);
+  // Source resources: role, SAM function (SAM adds its version and live alias at transform time) and the published alias parameter (publish-only, no grant).
+  assert.equal(Object.keys(template.Resources).length, 3);
   assert.equal(template.Resources.AliasParameter.Type, 'AWS::SSM::Parameter');
   assert.deepEqual(template.Resources.Role.Properties.ManagedPolicyArns, [{ Ref: 'TelemetryPolicyArn' }]);
   assert.deepEqual(template.Resources.Function.Properties.Architectures, ['arm64']);

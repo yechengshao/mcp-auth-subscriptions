@@ -1,6 +1,7 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "JWT-only REST REQUEST authorizer. No datastore/signing grants, public invoke grant, API ownership or Function URL. Gateway owns exact alias invocation permission.",
+  "Transform": "AWS::Serverless-2016-10-31",
+  "Description": "JWT-only REST REQUEST authorizer built by SAM (esbuild). No datastore/signing grants, public invoke grant, API ownership or Function URL. Gateway owns exact alias invocation permission.",
   "Parameters": {
     "Environment": {
       "Type": "String",
@@ -14,26 +15,6 @@
     "FunctionName": {
       "Type": "String",
       "AllowedPattern": "[A-Za-z][A-Za-z0-9_-]{0,63}"
-    },
-    "ArtifactBucket": {
-      "Type": "AWS::SSM::Parameter::Value<String>",
-      "Default": "/mcp/test/authorizer/artifact-bucket",
-      "Description": "Release bucket of the authorizer ZIP, written by the publish workflow."
-    },
-    "ArtifactKey": {
-      "Type": "AWS::SSM::Parameter::Value<String>",
-      "Default": "/mcp/test/authorizer/artifact-key",
-      "Description": "S3 key of the authorizer ZIP, written by the publish workflow."
-    },
-    "ArtifactVersion": {
-      "Type": "AWS::SSM::Parameter::Value<String>",
-      "Default": "/mcp/test/authorizer/artifact-version",
-      "Description": "S3 object version of the authorizer ZIP, written by the publish workflow."
-    },
-    "PackageSha256": {
-      "Type": "AWS::SSM::Parameter::Value<String>",
-      "Default": "/mcp/test/authorizer/artifact-sha256",
-      "Description": "Base64 SHA-256 of the ZIP package, written by the publish workflow; pins the published Lambda version."
     },
     "ReleaseId": {
       "Type": "String",
@@ -76,24 +57,25 @@
       }
     },
     "Function": {
-      "Type": "AWS::Lambda::Function",
+      "Type": "AWS::Serverless::Function",
+      "Metadata": {
+        "BuildMethod": "esbuild",
+        "BuildProperties": {
+          "Target": "es2023",
+          "Format": "esm",
+          "Minify": false,
+          "EntryPoints": [
+            "authorizer/handler.ts"
+          ]
+        }
+      },
       "Properties": {
+        "CodeUri": "../..",
         "FunctionName": {
           "Ref": "FunctionName"
         },
         "Runtime": "nodejs24.x",
-        "Handler": "authorizer/handler.handler",
-        "Code": {
-          "S3Bucket": {
-            "Ref": "ArtifactBucket"
-          },
-          "S3Key": {
-            "Ref": "ArtifactKey"
-          },
-          "S3ObjectVersion": {
-            "Ref": "ArtifactVersion"
-          }
-        },
+        "Handler": "handler.handler",
         "Role": {
           "Fn::GetAtt": [
             "Role",
@@ -105,11 +87,10 @@
         ],
         "MemorySize": 256,
         "Timeout": 5,
-        "TracingConfig": {
-          "Mode": {
-            "Ref": "TracingMode"
-          }
+        "Tracing": {
+          "Ref": "TracingMode"
         },
+        "AutoPublishAlias": "live",
         "Environment": {
           "Variables": {
             "MCP_SERVICE": "authorizer",
@@ -123,37 +104,6 @@
         }
       }
     },
-    "Version": {
-      "Type": "AWS::Lambda::Version",
-      "DeletionPolicy": "Retain",
-      "UpdateReplacePolicy": "Retain",
-      "Properties": {
-        "FunctionName": {
-          "Ref": "Function"
-        },
-        "Description": {
-          "Ref": "ReleaseId"
-        },
-        "CodeSha256": {
-          "Ref": "PackageSha256"
-        }
-      }
-    },
-    "Alias": {
-      "Type": "AWS::Lambda::Alias",
-      "Properties": {
-        "Name": "live",
-        "FunctionName": {
-          "Ref": "Function"
-        },
-        "FunctionVersion": {
-          "Fn::GetAtt": [
-            "Version",
-            "Version"
-          ]
-        }
-      }
-    },
     "AliasParameter": {
       "Type": "AWS::SSM::Parameter",
       "Properties": {
@@ -163,7 +113,7 @@
         "Type": "String",
         "Tier": "Standard",
         "Value": {
-          "Ref": "Alias"
+          "Ref": "FunctionAliaslive"
         },
         "Description": "Authorizer live alias ARN. Read by consumers at runtime."
       }
@@ -172,7 +122,7 @@
   "Outputs": {
     "AuthorizerAliasArn": {
       "Value": {
-        "Ref": "Alias"
+        "Ref": "FunctionAliaslive"
       }
     },
     "AuthorizerRoleArn": {
