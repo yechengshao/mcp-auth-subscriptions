@@ -64,8 +64,9 @@ jobs:
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFileSync, writeFileSync } from 'node:fs';
+          import { load } from 'js-yaml';
           const packagedText = readFileSync('.artifacts/authorizer-packaged.json', 'utf8');
-          const packaged = JSON.parse(packagedText);
+          const packaged = load(packagedText);
           const fn = packaged.Resources.Function;
           const codeUri = fn.Properties.CodeUri;
           if (!/^s3:\/\/[^/]+\/.+/.test(codeUri)) throw new Error('authorizer_package_location_missing');
