@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { revokeUser, type RevocationConfig, type RevocationRequest, type RevocationPorts } from '../../revocation/handler.js';
 
-const config: RevocationConfig = { environment: 'test', issuer: 'https://cognito-idp.ca-central-1.amazonaws.com/ca-central-1_fixture',
-  billingFunction: 'mcp-billing-test', accessFunction: 'mcp-access-test' };
+const config: RevocationConfig = { environment: 'test', issuer: 'https://cognito-idp.ca-central-1.amazonaws.com/ca-central-1_fixture' };
 const request: RevocationRequest = { schema_version: 1, operation: 'revokeUser', environment: 'test', correlation_id: 'corr_fixture',
   identity: { issuer: config.issuer, subject: 'owner_fixture' }, input: { reason: 'Customer cancelled early', operator: 'ops_fixture' } };
 
