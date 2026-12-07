@@ -18,6 +18,28 @@ export class BillingService {
   constructor(readonly store: BillingRepository, private readonly stripe: BillingPayments, private readonly queue: BillingQueuePort,
     private readonly catalog: () => Promise<CatalogValue>, private readonly stripeAccount: string, private readonly supportEmail: string,
     private readonly budgets: RuntimeBudgets, readonly telemetry: Telemetry, private readonly now = () => Math.floor(Date.now() / 1000)) {}
+  /** Operator revocation: sets the entitlement to not allowed and marks the paid term revoked, in one fenced commit. */
+  async revokeEntitlement(request: BillingRequest) {
+    const now = this.now();
+    const response = (outcome_detail: 'revoked' | 'already_disabled') => ({ schema_version: 1, correlation_id: request.correlation_id,
+      outcome: 'ok', retryable: false, message: 'Request completed.', payload: { allowed: false, outcome_detail } });
+    const entitlement = await this.store.get(this.store.key(request.identity, 'ENTITLEMENT'), true);
+    if (!entitlement || entitlement.allowed !== true) return response('already_disabled');
+    const subscription = await this.store.get(this.store.key(request.identity, `SUB#${entitlement.subscription_id as string}`));
+    if (!subscription || subscription.revoked === true) throw new Error('revocation_repair_required');
+    const revision = (entitlement.revision as number) + 1;
+    const writes: Write[] = [
+      { row: { ...entitlement, allowed: false, revision, updated_at: now }, expectedRevision: entitlement.revision as number },
+      { row: { ...subscription, state: 'revoked', revoked: true, revision: (subscription.revision as number) + 1, updated_at: now },
+        expectedRevision: subscription.revision as number },
+      { row: { ...this.base(request.identity, `HISTORY#${revision.toString().padStart(16, '0')}`, 'decision_history'), revision,
+        notification_id: randomUUID(), order_id: subscription.order_id, term_id: subscription.term_id, decision_revision: revision,
+        allowed: false, snapshot: subscription.snapshot, valid_until: entitlement.valid_until, created_at: now } },
+    ];
+    await this.store.commit(writes);
+    return response('revoked');
+  }
+
   private base(identity: BillingRequest['identity'], SK: string, entity_type: string): Row {
     return { ...this.store.key(identity, SK), entity_type, schema_version: 1, revision: 1, environment: this.store.environment, identity };
   }

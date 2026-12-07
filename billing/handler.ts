@@ -51,7 +51,7 @@ export function composeBillingHandler(config: HandlerConfig, service: BillingSer
     entitlement: identity => service.store.get(service.store.key(identity, 'ENTITLEMENT'), true),
     owns: request => service.owns(request), now: () => Math.floor(Date.now() / 1000),
     operations: { quoteUpgrade: request => service.quoteUpgrade(request), confirmUpgrade: request => service.confirmUpgrade(request), createCheckout: request => service.checkout(request), getOrder: request => service.getOrder(request),
-      reconcileOrder: request => service.reconcile(request), manageSubscription: async request => ({
+      reconcileOrder: request => service.reconcile(request), revokeEntitlement: request => service.revokeEntitlement(request), manageSubscription: async request => ({
         schema_version: 1, correlation_id: request.correlation_id, outcome: 'ok', retryable: false, message: 'Select an upgrade.',
         payload: { subscription_id: request.input.subscription_id, next_action: 'select_upgrade' } }),
     },

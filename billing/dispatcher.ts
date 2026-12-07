@@ -31,7 +31,8 @@ export function createBillingDispatcher(environment: string, supportEmail: strin
     const operation = request.operation;
     if (['listPlans', 'createCheckout'].includes(operation) && !request.continuation_ref) {
       response = result('invalid_request', 'invalid_request');
-    } else if (!['listPlans', 'createCheckout'].includes(operation) && !await ports.owns(request)) {
+    // revokeEntitlement is an operator-only native invoke (IAM-restricted); it names the identity it revokes.
+    } else if (!['listPlans', 'createCheckout', 'revokeEntitlement'].includes(operation) && !await ports.owns(request)) {
       response = result('denied', 'not_owner');
     } else {
       if (['quoteUpgrade', 'confirmUpgrade', 'manageSubscription', 'openPortal'].includes(operation)) {

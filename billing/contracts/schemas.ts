@@ -57,6 +57,7 @@ const operations: Record<string, Schema> = {
   confirmUpgrade: object({ quote_id: id }),
   manageSubscription: object({ subscription_id: id, action: choice('upgrade', 'downgrade', 'cancel', 'refund') }),
   openPortal: object({ subscription_id: id }),
+  revokeEntitlement: object({ reason: { type: 'string', minLength: 3, maxLength: 200 }, operator: id }),
 };
 export const operationSchema: Schema = { oneOf: Object.entries(operations).map(([operation, input]) => object({
   schema_version: constant(1), operation: constant(operation), environment: id,
