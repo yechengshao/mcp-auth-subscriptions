@@ -7,9 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\" && for d in access authorizer billing contracts infra observability scripts security tests; do babel --presets @babel/preset-typescript $d --extensions .ts --ignore \"**/*.d.ts\" --out-dir dist/$d || exit 1; done && mkdir -p dist/specs/003-billing-subscriptions/contracts && cp specs/003-billing-subscriptions/contracts/service-term.schema.json dist/specs/003-billing-subscriptions/contracts/",
+    "build": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\" && for d in access authorizer billing contracts infra observability revocation scripts security tests; do babel --presets @babel/preset-typescript $d --extensions .ts --ignore \"**/*.d.ts\" --out-dir dist/$d || exit 1; done && mkdir -p dist/specs/003-billing-subscriptions/contracts && cp specs/003-billing-subscriptions/contracts/service-term.schema.json dist/specs/003-billing-subscriptions/contracts/",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test --test-isolation=none dist/tests/access/*.test.js dist/tests/billing/*.test.js dist/tests/observability/*.test.js",
+    "test": "npm run build && node --test --test-isolation=none dist/tests/access/*.test.js dist/tests/billing/*.test.js dist/tests/observability/*.test.js dist/tests/revocation/*.test.js",
     "check": "npm run typecheck && npm test",
     "test:access": "npm run build && node --test --test-isolation=none dist/tests/access/*.test.js",
     "check:access": "npm run typecheck && npm run test:access",
