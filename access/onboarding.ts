@@ -22,7 +22,7 @@ export class OnboardingFailure extends Error {
   constructor(readonly status: 400 | 403 | 404 | 409 | 500 | 503, readonly code: string, readonly retryable = false) { super(code); }
 }
 export interface AvailablePlans { catalog_version: string; plans: Array<Record<string, unknown>> }
-export type PlanPage = { kind: 'eligible' } | { kind: 'payment_pending' } | { kind: 'plans'; offers: AvailablePlans };
+export type PlanPage = { kind: 'eligible'; plan_id: string; valid_until: number } | { kind: 'payment_pending' } | { kind: 'plans'; offers: AvailablePlans };
 export type CheckoutResult = { kind: 'redirect'; url: string } | { kind: 'pending'; message: string };
 export interface OnboardingStatus { state: 'plan_selection' | 'checkout_pending' | 'checkout_ready' | 'payment_pending' | 'payment_failed' | 'activation_ready' | 'completed'; retry_after_seconds?: number; checkout_url?: string }
 export interface BillingOrderStatus { order_id: string; state: 'pending' | 'paid' | 'failed' | 'expired' | 'repair_required'; retry_after_seconds?: number }
@@ -36,7 +36,10 @@ export class Onboarding {
 
   async page(context: BrowserContext): Promise<PlanPage> {
     this.assertOnboarding(context);
-    if (this.active(await this.entitlement(context), context.session.identity!, this.clock())) return { kind: 'eligible' };
+    const current = await this.entitlement(context);
+    if (this.active(current, context.session.identity!, this.clock())) {
+      return { kind: 'eligible', plan_id: String(current!.plan_id), valid_until: Number(current!.valid_until) };
+    }
     if (context.transaction.order_id || context.transaction.phase === 'checkout_pending' || context.transaction.phase === 'payment_pending' || context.transaction.phase === 'failed') {
       return { kind: 'payment_pending' };
     }

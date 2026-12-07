@@ -168,13 +168,15 @@ test('an eligible user sees a signed-in page whose button counts down 5 seconds,
     async context() { return context; },
     csrf() {},
   } as unknown as BrowserSessions, {
-    async page() { return { kind: 'eligible' as const }; },
+    async page() { return { kind: 'eligible' as const, plan_id: 'basic', valid_until: 1798527607 }; },
   } as unknown as Onboarding, new Telemetry({ service: 'access', environment: 'test', release: 'countdown_fixture' }, { sink: () => undefined })).onboarding;
   await onboardingWithEligible(context, {} as Request, res);
   assert.equal(response.status, 200);
   assert.match(response.body!, /You are signed in/);
   assert.match(response.body!, /id="resume" method="post" action="https:\/\/access\.example\.invalid\/onboarding\/resume"/);
-  assert.match(response.body!, /href="https:\/\/access\.example\.invalid\/login"/);
+  assert.match(response.body!, /Plan: basic/);
+  assert.match(response.body!, /Paid through: 2026-12-29 \(UTC\)/);
+  assert.doesNotMatch(response.body!, /View subscription/);
   assert.match(response.body!, /action="https:\/\/access\.example\.invalid\/logout"/);
   assert.match(response.body!, /let left=5/);
   assert.match(response.body!, /Continue to your AI client \(5\)/);

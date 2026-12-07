@@ -20,15 +20,14 @@ function statusDocument(config: AccessConfiguration, context: BrowserContext): {
   return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
-function signedInDocument(config: AccessConfiguration, context: BrowserContext): { html: string; csp: string } {
+function signedInDocument(config: AccessConfiguration, context: BrowserContext, plan: { plan_id: string; valid_until: number }): { html: string; csp: string } {
   const nonce = randomBytes(18).toString('base64url');
   const resumeUrl = escapeHtml(endpoint(config, '/onboarding/resume'));
-  // /billing redirects onboarding sessions back here, so the subscription link starts a management sign-in via /login.
-  const subscriptionUrl = escapeHtml(endpoint(config, '/login'));
+  const paidThrough = Number.isSafeInteger(plan.valid_until) ? new Date(plan.valid_until * 1000).toISOString().slice(0, 10) : 'unknown';
   const csrf = escapeHtml(context.csrf);
   // The button carries the countdown. Clicking it submits the resume form at once; at zero the same form is submitted automatically.
   const script = `(function(){const form=document.getElementById('resume');const button=document.getElementById('continue');let left=5;function label(){button.textContent='Continue to your AI client ('+left+')';}label();const timer=setInterval(function(){left-=1;if(left<=0){clearInterval(timer);form.submit();return;}label();},1000);})();`;
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Signed in</title><body><main><h1>You are signed in</h1><p>You will continue to your AI client automatically.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button id="continue" type="submit">Continue to your AI client (5)</button></form><p><a href="${subscriptionUrl}">View subscription</a></p>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Signed in</title><body><main><h1>You are signed in</h1><p>Plan: ${escapeHtml(plan.plan_id)}</p><p>Paid through: ${escapeHtml(paidThrough)} (UTC)</p><p>You will continue to your AI client automatically.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button id="continue" type="submit">Continue to your AI client (5)</button></form>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
   return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
@@ -170,7 +169,7 @@ export function createOnboardingHandlers(config: AccessConfiguration, sessions: 
           response.type('html').send(renderPlanPage(config, context, page.offers.plans, page.offers.catalog_version));
           return;
         }
-        const document = page.kind === 'eligible' ? signedInDocument(config, context) : statusDocument(config, context);
+        const document = page.kind === 'eligible' ? signedInDocument(config, context, page) : statusDocument(config, context);
         response.set('content-security-policy', document.csp).status(200).type('html').send(document.html);
       } catch (error) { sendFailure(response, error, telemetry, 'http.status'); }
     }, status, checkout, resume, orderStatus, billingReturn,
