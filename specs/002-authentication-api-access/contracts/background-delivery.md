@@ -1,4 +1,6 @@
-# Contract: Four Lambdas and Durable SQS Delivery
+# Contract: Five Lambdas and Durable SQS Delivery
+
+The admin function ([spec 005](../../005-admin-operations/spec.md)) is the fifth Lambda. It is operator-only, invoked natively, and has no queue, Pipe, DLQ, mapping, schedule or HTTP route.
 
 **Status**: Contract only; payment delivery remains billing-owned and no Access activation transport is implemented or planned. Onboarding owns Access transition guards and Billing owns provider authority. No infrastructure is provisioned by this document.
 
@@ -49,4 +51,4 @@ Retain billing's entitlement/decision outbox as durable history alongside atomic
 
 ## Acceptance
 
-Test four-function inventory and absence of access queue/Pipe/DLQ/mapping/schedule/IAM; HTTP provisioning races/pending/backoff/lease recovery, closed-browser pause and paid reconnect; billing stream-to-queue transforms, partial batches, delays, confirmed-order no-op, enqueue-after-commit crashes, lost streams, existing-billing replay, DLQ/redrive and compatible releases. Billing mixed-event dispatch must reject unknown shapes and access must not expose native queue handlers. Local fixtures and template checks are distinct from live AWS delivery evidence.
+Test five-function inventory (admin included, with no queue, Pipe, DLQ, mapping, schedule or HTTP route) and absence of access queue/Pipe/DLQ/mapping/schedule/IAM; HTTP provisioning races/pending/backoff/lease recovery, closed-browser pause and paid reconnect; billing stream-to-queue transforms, partial batches, delays, confirmed-order no-op, enqueue-after-commit crashes, lost streams, existing-billing replay, DLQ/redrive and compatible releases. Billing mixed-event dispatch must reject unknown shapes and access must not expose native queue handlers. Local fixtures and template checks are distinct from live AWS delivery evidence.

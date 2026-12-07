@@ -14,7 +14,7 @@ The [manual renewal contract](manual-renewal.md) owns paid-term timing and Strip
 | Current paid-through passed | Deny from timestamp even if old allowed=true remains stored | Fresh authorization offers plan selection and explicit payment |
 | Explicit expired-user renewal succeeds | Commit newly purchased term/current confirmed catalog snapshot | Reuse identity/key and issue new credentials after setup |
 | User returns while existing paid term is active | Reuse valid entitlement; no new order/charge | Complete login without Checkout |
-| Administrative eligibility revocation | Denied projection plus changed revision/history | Subsequent issuance/refresh/management denies; issued JWT follows its existing bound |
+| Administrative eligibility revocation (operator `revokeEntitlement`, see [entitlements](entitlements.md#operator-revocation)) | Denied projection plus changed revision/history | Subsequent issuance/refresh/management denies; issued JWT follows its existing bound |
 | Late payment after browser/OAuth expiry | Commit verified term from original successful payment timestamp | Fresh authorization reuses payment if still valid, never revives expired OAuth |
 | Duplicate/reordered event or uncertain effect | Fenced current-state reconciliation and durable outcome | No duplicate term, charge or lost payment |
 | Unexpected recurring subscription/invoice event | No automatic entitlement extension; diagnose wrong configuration | Never silently enable auto-renewal |

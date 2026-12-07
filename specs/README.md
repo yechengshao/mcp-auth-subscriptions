@@ -7,6 +7,7 @@ Counts below are as of 2026-11-10; the linked task files are authoritative.
 | [001 — MCP service](../../tradingview-mcp/specs/001-add-lambda-deployment/spec.md) | Existing tools, finite Lambda transport/health, provider environment, ECR/publication/IAM | Legacy HTTP delivered locally; 44/58 tasks checked ([task list](../../tradingview-mcp/specs/001-add-lambda-deployment/tasks.md)); REST/live follow-up pending |
 | [002 — Access](002-authentication-api-access/spec.md) | Cognito, Node.js onboarding with durable state, OAuth tokens, REST API/authorizer and subscriber usage plans | Local implementation complete; 24/25 tasks checked ([task list](002-authentication-api-access/tasks.md)); T013 live acceptance not run (blocked on live prerequisites) |
 | [003 — Billing](003-billing-subscriptions/spec.md) | Separate billing Lambda/DynamoDB, plan/order/Stripe, entitlements and durable decision history | Local implementation complete; 13/14 tasks checked ([task list](003-billing-subscriptions/tasks.md)); image published (run 45482349557); B014 live Stripe/AWS gate blocked on prerequisites |
+| [005 — Admin operations](005-admin-operations/spec.md) | Operator-only native revocation: billing entitlement, then Cognito disable and sign-out through access; admin release and IAM | Local implementation; not deployed; live acceptance not run |
 
 ```mermaid
 flowchart LR
@@ -27,7 +28,7 @@ REST uses a new named-stage endpoint; legacy HTTP commands/report v1 remain sepa
 
 Read [client flow](002-authentication-api-access/contracts/client-onboarding.md), [workflow](002-authentication-api-access/contracts/onboarding-workflow.md), [REST gateway](002-authentication-api-access/contracts/rest-gateway.md), [service handoff](../../tradingview-mcp/specs/001-add-lambda-deployment/contracts/rest-migration.md) or [billing interface](003-billing-subscriptions/contracts/entitlements.md) for technical details. [History](../../tradingview-mcp/specs/scope-migration.md) records earlier decisions and validation.
 
-The [background delivery contract](002-authentication-api-access/contracts/background-delivery.md) defines four Lambdas total: MCP, access (HTTP/on-demand provisioning), authorizer and billing; billing SQS/Pipe and replay schedule add no functions.
+The [background delivery contract](002-authentication-api-access/contracts/background-delivery.md) defines five Lambdas total: MCP, access (HTTP/on-demand provisioning), authorizer, billing and admin (operator-only native invoke); billing SQS/Pipe and replay schedule add no functions.
 
 Data ownership has two domains and three physical tables: access owns AccessState; billing owns BillingState and BillingEntitlements. The entitlement projection separates eligibility reads from payment/customer data; verified updates commit atomically across billing tables.
 

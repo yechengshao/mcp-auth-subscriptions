@@ -50,3 +50,15 @@ Billing work-stream/SQS delivery may duplicate or expire; billing owns durable r
 Purchased mapping snapshots follow the [shared catalog contract](plan-catalog.md); access reads the current entitlement snapshot rather than resolving old purchases through the latest catalog.
 
 Subscriptions are application-owned paid terms under [manual renewal](manual-renewal.md), not automatically recurring Stripe subscriptions. Expiry requires a new confirmed purchase; background reconciliation cannot charge for another term.
+
+## Operator revocation
+
+Billing exposes `revokeEntitlement` for the admin service only ([005 contract](../../005-admin-operations/contracts/revoke-user.md)). It arrives through the IAM-restricted native invoke. Billing skips the subscriber-ownership check for this operation, because the request names the identity it revokes.
+
+- **Input**: `identity`, `correlation_id`, `idempotency_key`, and `input.reason` (3 to 200 characters) with `input.operator`.
+- **Allowed entitlement**: commits three writes with expected revisions. The entitlement becomes `allowed: false` at revision+1. The subscription becomes `state: revoked, revoked: true` at its revision+1. A `HISTORY#<16-digit revision>` row records `allowed: false` with the subscription snapshot.
+- **No change needed**: when no entitlement exists, or `allowed` is not `true`, the response is top-level `ok` with `payload.outcome_detail: already_disabled` and no writes.
+- **Repair required**: when the entitlement is allowed but its subscription row is missing or already revoked, the operation throws `revocation_repair_required` and writes nothing. Repair the records before rerunning.
+- **Success**: top-level `ok` with `payload: { allowed: false, outcome_detail: revoked }`.
+
+After the commit, issuance, refresh and billing management deny ([002 authorization](../../002-authentication-api-access/contracts/authorization.md)). Access JWTs already issued stay valid until `exp`. Refunds, Stripe subscription cancellation and term extension are not part of this operation.
