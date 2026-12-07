@@ -1,0 +1,121 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Operator revocation Lambda. Invoked directly by operators; ends the billing entitlement, then disables and signs out the Cognito user. Holds no DynamoDB permissions.
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues:
+    - development
+    - test
+    - production
+    Default: test
+  FunctionName:
+    Type: String
+    AllowedPattern: '[A-Za-z][A-Za-z0-9_-]{0,47}'
+  ImageUri:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/image-uri
+    Description: SSM parameter holding the access image URI. The revocation handler ships in the same image.
+  TelemetryPolicyArn:
+    Type: String
+  CognitoIssuer:
+    Type: String
+    AllowedPattern: 'https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
+  UserPoolId:
+    Type: String
+    AllowedPattern: '[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
+  UserPoolArn:
+    Type: String
+    AllowedPattern: 'arn:aws:cognito-idp:[a-z0-9-]+:[0-9]{12}:userpool/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
+  BillingFunctionName:
+    Type: String
+    Default: mcp-billing-test
+  ReleaseId:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
+  TracingMode:
+    Type: String
+    AllowedValues:
+    - Active
+    - PassThrough
+    Default: PassThrough
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: lambda.amazonaws.com
+          Action: sts:AssumeRole
+      ManagedPolicyArns:
+      - !Ref 'TelemetryPolicyArn'
+      Policies:
+      - PolicyName: RevocationDependencies
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${BillingFunctionName}:live'
+          - Effect: Allow
+            Action:
+            - cognito-idp:ListUsers
+            - cognito-idp:AdminDisableUser
+            - cognito-idp:AdminUserGlobalSignOut
+            Resource: !Ref 'UserPoolArn'
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref 'FunctionName'
+      PackageType: Image
+      Code:
+        ImageUri: !Ref 'ImageUri'
+      ImageConfig:
+        Command:
+        - dist/revocation/handler.handler
+      Role: !GetAtt 'Role.Arn'
+      Architectures:
+      - arm64
+      MemorySize: 256
+      Timeout: 30
+      TracingConfig:
+        Mode: !Ref 'TracingMode'
+      Environment:
+        Variables:
+          MCP_ENVIRONMENT: !Ref 'Environment'
+          MCP_RELEASE: !Ref 'ReleaseId'
+          REVOCATION_ISSUER: !Ref 'CognitoIssuer'
+          REVOCATION_USER_POOL_ID: !Ref 'UserPoolId'
+          REVOCATION_BILLING_FUNCTION: !Ref 'BillingFunctionName'
+  Version:
+    Type: AWS::Lambda::Version
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref 'Function'
+      Description: !Ref 'ReleaseId'
+  Alias:
+    Type: AWS::Lambda::Alias
+    Properties:
+      Name: live
+      FunctionName: !Ref 'Function'
+      FunctionVersion: !GetAtt 'Version.Version'
+  OperatorInvokePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Description: Attach to operator roles or users that may run revocations. Grants invoke on the revocation live alias only.
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action: lambda:InvokeFunction
+          Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}:live'
+Outputs:
+  RevocationAliasArn:
+    Value: !Ref 'Alias'
+  RevocationRoleArn:
+    Value: !GetAtt 'Role.Arn'
+  OperatorInvokePolicyArn:
+    Value: !Ref 'OperatorInvokePolicy'
