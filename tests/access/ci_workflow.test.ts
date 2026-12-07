@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 const workflow = readFileSync('.github/workflows/test-access.yml', 'utf8');
 const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
 function job(name: string): string {
@@ -33,10 +34,12 @@ test('check:access covers exactly the access test directory and typechecks first
 test('the constitution records the Service Decoupling principle and its current version', () => {
   const constitution = readFileSync('.specify/memory/constitution.md', 'utf8');
   assert.ok(constitution.includes('### Service Decoupling'));
-  assert.ok(constitution.includes('**Version**: 1.8.0'));
+  assert.ok(constitution.includes('**Version**: 1.9.0'));
   assert.ok(constitution.includes('- **1.7.0 — 2026-11-25**'));
   assert.ok(constitution.includes('- **Deploy inputs are minimal.**'));
   assert.ok(constitution.includes('- **1.8.0 — 2026-11-26**'));
+  assert.ok(constitution.includes('- **1.9.0 — 2026-12-07**'));
+  assert.ok(constitution.includes('- **Templates are YAML.**'));
 });
 
 test('the billing image copies the constitution before it runs the full check', () => {
@@ -44,4 +47,13 @@ test('the billing image copies the constitution before it runs the full check', 
   const copy = dockerfile.indexOf('COPY .specify ./.specify');
   const check = dockerfile.indexOf('RUN npm run check');
   assert.ok(copy > 0 && check > copy, 'the constitution is copied before the test run that reads it');
+});
+
+test('infrastructure templates are YAML only: no TypeScript or generator lives under infra/', () => {
+  const found = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return found(path);
+    return /\.(ts|mts|cts|js|mjs)$/.test(entry.name) ? [path] : [];
+  });
+  assert.deepEqual(found('infra'), []);
 });
