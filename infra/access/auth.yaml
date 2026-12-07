@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Create-mode Cognito hosted-login pool and public S256 OAuth client for Access. Existing pools require a read-only compatibility review before reuse.
+Description: Create-mode Cognito hosted-login pool and public S256 OAuth client for Access. Always creates a new pool; existing pools are never reused.
 Parameters:
   Environment:
     Type: String

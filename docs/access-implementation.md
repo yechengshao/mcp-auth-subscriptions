@@ -118,28 +118,8 @@ Gateway-owned invoke permission, REQUEST identity source, TTL 0, AUTHORIZER key
 source and paid REST methods are owned by `infra/access/gateway.yaml`, deployed
 2026-11-26.
 
-`infra/access/auth.yaml` is create-mode only. If a pool already exists, do not
-deploy a replacement or modify the pool to make it fit. Capture only the needed
-fields with read-only Cognito commands:
-
-```sh
-aws cognito-idp describe-user-pool --user-pool-id 'REPLACE_WITH_POOL_ID' \
-  --query 'UserPool.{UserPoolId:UserPoolId,AdminCreateUserConfig:AdminCreateUserConfig}'
-aws cognito-idp describe-user-pool-client --user-pool-id 'REPLACE_WITH_POOL_ID' \
-  --client-id 'REPLACE_WITH_CLIENT_ID' \
-  --query 'UserPoolClient.{UserPoolId:UserPoolId,ClientId:ClientId,GenerateSecret:GenerateSecret,AllowedOAuthFlowsUserPoolClient:AllowedOAuthFlowsUserPoolClient,AllowedOAuthFlows:AllowedOAuthFlows,AllowedOAuthScopes:AllowedOAuthScopes,SupportedIdentityProviders:SupportedIdentityProviders,CallbackURLs:CallbackURLs,LogoutURLs:LogoutURLs,PreventUserExistenceErrors:PreventUserExistenceErrors,EnableTokenRevocation:EnableTokenRevocation}'
-aws cognito-idp describe-user-pool-domain --domain 'REPLACE_WITH_DOMAIN_PREFIX' \
-  --query 'DomainDescription.{Domain:Domain,UserPoolId:UserPoolId,Status:Status}'
-```
-
-Arrange those three returned objects under the `expected`/`observed` fields
-accepted by `infra/access/cognito-compatibility.ts`, then run
-`npm run check:cognito-snapshot -- /path/to/cognito-describe-snapshot.json`.
-The checker compares exact callback/logout URLs, public no-secret client settings,
-code-only flow, scopes, hosted-login domain and admin-only enrollment. It prints
-only stable mismatch codes and never echoes provider data. It makes no AWS calls;
-reuse the pool only if every check passes. The template does not modify or reuse
-an existing pool.
+`infra/access/auth.yaml` always creates a new user pool. It never reuses or modifies an
+existing pool, so no read-only comparison is needed.
 
 The authorizer's route list is code (`authorizer/handler.ts`): `POST mcp` and
 `GET health`, each requiring `mcp:invoke`. The authorizer matches the request's method
