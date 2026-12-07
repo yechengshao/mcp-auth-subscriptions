@@ -1,11 +1,16 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Public Route 53 hosted zone for chartivex.market. Deploy once per domain, before the access domain stack. Publishes the zone ID to SSM for consumers. The registrar must delegate to the name servers in the outputs.
+Description: DNS source of truth for chartivex.market. Creates the public hosted zone (retained on delete), publishes its ID and name to SSM, and publishes the access service domain name to SSM. Deploy once per domain, before the access domain stack. The registrar must delegate to the name servers in the outputs.
 Parameters:
   ZoneName:
     Type: String
     Default: chartivex.market
     AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
     Description: Public DNS zone name. Must be the registered apex domain.
+  AccessDomainName:
+    Type: String
+    Default: access.chartivex.market
+    AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
+    Description: Public host name of the access service. Must be inside ZoneName. Published to SSM for the access domain stack.
 Resources:
   PublicHostedZone:
     Type: AWS::Route53::HostedZone
@@ -15,19 +20,33 @@ Resources:
       Name: !Ref ZoneName
       HostedZoneConfig:
         Comment: Public zone for chartivex.market
-  HostedZoneIdParameter:
+  PublicZoneIdParameter:
     Type: AWS::SSM::Parameter
     Properties:
-      Name: /mcp/dns/chartivex-market/hosted-zone-id
+      Name: /mcp/dns/public-zone-id
       Type: String
       Tier: Standard
       Value: !Ref PublicHostedZone
-      Description: Route 53 public hosted zone ID for chartivex.market. Read by the access domain stack.
+      Description: Route 53 public hosted zone ID for the brand domain. Read by the access domain stack.
+  PublicZoneNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /mcp/dns/public-zone-name
+      Type: String
+      Tier: Standard
+      Value: !Ref ZoneName
+      Description: Public DNS zone name for the brand domain.
+  AccessDomainNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /mcp/access/domain-name
+      Type: String
+      Tier: Standard
+      Value: !Ref AccessDomainName
+      Description: Public host name of the access service. Read by the access domain stack.
 Outputs:
   HostedZoneId:
     Value: !Ref PublicHostedZone
-  HostedZoneIdParameterName:
-    Value: /mcp/dns/chartivex-market/hosted-zone-id
   NameServers:
     Description: Set these name servers at the domain registrar.
     Value: !Join [',', !GetAtt PublicHostedZone.NameServers]
