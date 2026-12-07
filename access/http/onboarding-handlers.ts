@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
-import { callbackRedirectCsp, endpoint, stringParameters, type AccessConfiguration } from '../config.js';
+import { callbackRedirectCsp, endpoint, formActionSource, stringParameters, type AccessConfiguration } from '../config.js';
 import { Onboarding, OnboardingFailure } from '../onboarding.js';
 import { BrowserSessions, SessionFailure, type BrowserContext } from '../sessions.js';
 import { redirectFields, type Telemetry } from '../../observability/telemetry.js';
@@ -10,6 +10,16 @@ import { pageFontCsp, pageFontHead } from './page-style.js';
 
 function safeJson(value: unknown) { return JSON.stringify(value).replace(/</g, '\\u003c'); }
 
+// Pages that submit to /onboarding/resume are redirected to the client's own callback, which the browser checks against
+// the page's form-action. Loopback clients (for example a CLI on 127.0.0.1) are added from the stored redirect URI.
+function formActionSources(config: AccessConfiguration, context: BrowserContext): string {
+  const redirect = (context.transaction.downstream as { redirect_uri?: unknown } | undefined)?.redirect_uri;
+  let client: string | undefined;
+  try { client = typeof redirect === 'string' ? formActionSource(redirect) : undefined; } catch { client = undefined; }
+  return ['https://checkout.stripe.com', 'https://claude.ai', 'https://chatgpt.com', 'claude:', logoutRedirectOrigin(config), client]
+    .filter((source): source is string => Boolean(source)).join(' ');
+}
+
 function statusDocument(config: AccessConfiguration, context: BrowserContext): { html: string; csp: string } {
   const nonce = randomBytes(18).toString('base64url');
   const statusUrl = safeJson(endpoint(config, '/onboarding/status'));
@@ -17,7 +27,7 @@ function statusDocument(config: AccessConfiguration, context: BrowserContext): {
   const csrf = escapeHtml(context.csrf);
   const script = `(function(){const f=document.getElementById('resume');const message=document.getElementById('message');let attempts=0;let timer;async function check(){clearTimeout(timer);try{const token=f.querySelector('input[name="csrf_token"]').value;const r=await fetch(${statusUrl},{method:'POST',credentials:'same-origin',headers:{accept:'application/json','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf_token:token})});const s=await r.json();if(s.state==='checkout_ready'&&typeof s.checkout_url==='string'){location.assign(s.checkout_url);return;}if(s.state==='activation_ready'){f.submit();return;}if(s.state==='completed'){message.textContent='This connection has already completed. Return to your AI client and reconnect if needed.';return;}if(s.state==='payment_failed'){message.textContent='Payment was not completed. Return to your AI client and reconnect to try again.';return;}if(r.status===409||r.status===403){message.textContent='This sign-in attempt expired. Return to your AI client and reconnect to restart.';return;}}catch(_){}attempts++;if(attempts>=12){message.textContent='This is taking longer than expected. Use the button to safely retry.';return;}timer=setTimeout(check,Math.min(2000*Math.pow(2,Math.min(attempts-1,4)),30000));}f.addEventListener('submit',function(event){event.preventDefault();attempts=0;check();});timer=setTimeout(check,0);})();`;
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Activating access</title><body><main><h1 id="message">Payment or access activation is still processing</h1><p>This page checks your access status. You will continue to your AI client when it is ready.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button type="submit">Check and continue</button></form>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
-  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
+  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' ${formActionSources(config, context)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
 function signedInDocument(config: AccessConfiguration, context: BrowserContext, plan: { plan_id: string; valid_until: number }): { html: string; csp: string } {
@@ -28,7 +38,7 @@ function signedInDocument(config: AccessConfiguration, context: BrowserContext, 
   // The button carries the countdown. Clicking it submits the resume form at once; at zero the same form is submitted automatically.
   const script = `(function(){const form=document.getElementById('resume');const button=document.getElementById('continue');let left=5;function label(){button.textContent='Continue to your AI client ('+left+')';}label();const timer=setInterval(function(){left-=1;if(left<=0){clearInterval(timer);form.submit();return;}label();},1000);})();`;
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Signed in</title><body><main><h1>You are signed in</h1><p>Plan: ${escapeHtml(plan.plan_id)}</p><p>Paid through: ${escapeHtml(paidThrough)} (UTC)</p><p>You will continue to your AI client automatically.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button id="continue" type="submit">Continue to your AI client (5)</button></form>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
-  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
+  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' ${formActionSources(config, context)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
 function sendFailure(response: Response, error: unknown, telemetry: Telemetry, operation: Operation): void {

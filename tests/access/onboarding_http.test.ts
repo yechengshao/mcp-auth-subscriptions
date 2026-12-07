@@ -184,3 +184,19 @@ test('an eligible user sees a signed-in page whose button counts down 5 seconds,
   assert.match(response.headers['content-security-policy']!, /script-src 'nonce-/);
   assert.match(response.headers['content-security-policy']!, /form-action 'self' https:\/\/checkout\.stripe\.com https:\/\/claude\.ai https:\/\/chatgpt\.com claude: https:\/\/login\.example\.invalid;/);
 });
+
+test('a loopback client redirect is allowed in the signed-in page form-action policy', async () => {
+  const loopbackContext = { ...context, transaction: { ...context.transaction, downstream: { redirect_uri: 'http://127.0.0.1:55438/callback' } } } as BrowserContext;
+  const response: { headers: Record<string, string>; body?: string } = { headers: {} };
+  const res = {
+    status() { return this; },
+    set(name: string, text: string) { response.headers[name.toLowerCase()] = text; return this; },
+    type() { return this; },
+    send(body: string) { response.body = body; return this; },
+  } as unknown as Response;
+  const handlers = createOnboardingHandlers(config, { async context() { return loopbackContext; }, csrf() {} } as unknown as BrowserSessions,
+    { async page() { return { kind: 'eligible' as const, plan_id: 'basic', valid_until: 1798527607 }; } } as unknown as Onboarding,
+    new Telemetry({ service: 'access', environment: 'test', release: 'loopback_fixture' }, { sink: () => undefined }));
+  await handlers.onboarding(loopbackContext, {} as Request, res);
+  assert.match(response.headers['content-security-policy']!, /form-action 'self' https:\/\/checkout\.stripe\.com https:\/\/claude\.ai https:\/\/chatgpt\.com claude: https:\/\/login\.example\.invalid http:\/\/127\.0\.0\.1:55438;/);
+});
