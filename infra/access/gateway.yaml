@@ -473,6 +473,18 @@ Resources:
         IntegrationHttpMethod: POST
         TimeoutInMillis: 29000
         Uri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AccessAliasParameter}/invocations'
+  MLogoutGet:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref 'RestApi'
+      ResourceId: !Ref 'ResLogout'
+      HttpMethod: GET
+      AuthorizationType: NONE
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        TimeoutInMillis: 29000
+        Uri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AccessAliasParameter}/invocations'
   MRevoke:
     Type: AWS::ApiGateway::Method
     Properties:
@@ -597,7 +609,7 @@ Resources:
         IntegrationHttpMethod: POST
         TimeoutInMillis: 29000
         Uri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ServiceAliasParameter}/invocations'
-  DeploymentGateway202612072:
+  DeploymentGateway202612073:
     Type: AWS::ApiGateway::Deployment
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
@@ -617,6 +629,7 @@ Resources:
     - MBillingManage
     - MBillingPortal
     - MLogout
+    - MLogoutGet
     - MRevoke
     - MToken
     - MRegister
@@ -650,7 +663,7 @@ Resources:
     Type: AWS::ApiGateway::Stage
     Properties:
       RestApiId: !Ref 'RestApi'
-      DeploymentId: !Ref 'DeploymentGateway202612072'
+      DeploymentId: !Ref 'DeploymentGateway202612073'
       StageName: !Ref 'StageName'
       TracingEnabled: !Ref 'TracingEnabled'
       AccessLogSetting:

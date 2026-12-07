@@ -53,7 +53,7 @@ function routeAllowed(route: Route): boolean {
   const exact: Record<string, readonly string[]> = {
     '/jwks.json': ['GET'], '/billing': ['GET'], '/login': ['GET'], '/authorize': ['GET'],
     '/oauth/cognito/callback': ['GET'], '/onboarding': ['GET'], '/onboarding/status': ['POST'],
-    '/onboarding/resume': ['POST'], '/token': ['POST'], '/revoke': ['POST'], '/logout': ['POST'],
+    '/onboarding/resume': ['POST'], '/token': ['POST'], '/revoke': ['POST'], '/logout': ['GET', 'POST'],
     '/billing/plans': ['GET'], '/billing/checkout': ['POST'], '/billing/return': ['GET'],
     '/billing/orders/{orderId}': ['GET'], '/billing/subscriptions/{subscriptionRef}/manage': ['POST'],
     '/billing/portal': ['POST'],

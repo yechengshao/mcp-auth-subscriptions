@@ -368,9 +368,17 @@ test('management login uses the same session cookies, requires current entitleme
     const logout = await invoke(value.handler, 'POST', '/logout', { headers: {
       cookie: cookies, origin: new URL(config.issuer).origin, 'content-type': 'application/x-www-form-urlencoded',
     }, body: new URLSearchParams({ csrf_token: csrf! }).toString() });
-    assert.equal(logout.statusCode, 200);
-    assert.deepEqual(JSON.parse(logout.body!), { signed_out: true });
+    assert.equal(logout.statusCode, 303);
+    const cognitoLogout = new URL('/logout', config.cognito.domain);
+    cognitoLogout.searchParams.set('client_id', config.cognito.clientId);
+    cognitoLogout.searchParams.set('logout_uri', `${config.issuer}/logout`);
+    assert.equal(responseHeader(logout, 'location'), cognitoLogout.toString());
     assert.equal(setCookies(logout).length, 2);
+
+    const signedOut = await invoke(value.handler, 'GET', '/logout', { headers: {} });
+    assert.equal(signedOut.statusCode, 200);
+    assert.match(signedOut.body!, /You are signed out/);
+    assert.equal(setCookies(signedOut).length, 2);
 
     const afterLogout = await invoke(value.handler, 'GET', '/billing', { headers: { cookie: cookies } });
     assert.equal(afterLogout.statusCode, 302);

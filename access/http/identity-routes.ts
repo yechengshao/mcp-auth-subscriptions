@@ -1,7 +1,7 @@
 import express from 'express';
 import { endpoint, knownParameters, stringParameters, type AccessConfiguration } from '../config.js';
 import { BrowserSessions, SessionFailure } from '../sessions.js';
-import { clearSessionCookies, setSessionCookies } from './cookies.js';
+import { clearSessionCookies, escapeHtml, setSessionCookies } from './cookies.js';
 
 export function identityRoutes(config: AccessConfiguration, sessions: BrowserSessions) {
   const router = express.Router();
@@ -34,7 +34,24 @@ export function identityRoutes(config: AccessConfiguration, sessions: BrowserSes
     sessions.csrf(context, request.get('origin'), parameters.csrf_token);
     await sessions.logout(context);
     clearSessionCookies(config, response);
-    response.status(200).json({ signed_out: true });
+    response.redirect(303, cognitoLogoutUrl(config));
+  });
+  // Cognito returns the browser here after ending its own session (logout_uri); no session is needed.
+  router.get('/logout', (_request, response) => {
+    clearSessionCookies(config, response);
+    response.status(200).type('html').send(signedOutPage(endpoint(config, '/login')));
   });
   return router;
+}
+
+function cognitoLogoutUrl(config: AccessConfiguration) {
+  const url = new URL('/logout', config.cognito.domain);
+  url.searchParams.set('client_id', config.cognito.clientId);
+  url.searchParams.set('logout_uri', endpoint(config, '/logout'));
+  return url.toString();
+}
+
+function signedOutPage(loginUrl: string) {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Signed out</title>` +
+    `<body><main><h1>You are signed out</h1><p><a href="${escapeHtml(loginUrl)}">Sign in again</a></p></main></body></html>`;
 }

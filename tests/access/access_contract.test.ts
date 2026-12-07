@@ -159,7 +159,7 @@ test('REST gateway: paid MCP and health are the only API-key methods, every rout
   assert.deepEqual(plans[0]![1].Properties.Throttle, { RateLimit: 5, BurstLimit: 10 });
   assert.deepEqual(plans[0]![1].Properties.Quota, { Limit: 10000, Period: 'MONTH' });
   const methods = Object.entries(template.Resources).filter(([, value]: [string, any]) => value.Type === 'AWS::ApiGateway::Method') as [string, any][];
-  assert.equal(methods.length, 25);
+  assert.equal(methods.length, 26);
   const register = template.Resources.MRegister;
   assert.equal(register.Properties.HttpMethod, 'POST');
   assert.equal(register.Properties.AuthorizationType, 'NONE', 'registration is public and bypasses the MCP authorizer');
