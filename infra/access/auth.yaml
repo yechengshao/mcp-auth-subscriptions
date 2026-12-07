@@ -18,14 +18,14 @@ Parameters:
     MinLength: 1
     MaxLength: 63
     AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
-  CoordinatorCallbackUri:
-    Type: String
-    MaxLength: 2048
-    AllowedPattern: '^https://[^\s]+$'
-  CoordinatorLogoutUri:
-    Type: String
-    MaxLength: 2048
-    AllowedPattern: '^https://[^\s]+$'
+  CognitoCallbackUriParameterName:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/cognito-callback-uri
+    Description: SSM parameter with the callback URI, published by infra/access/public-urls.yaml.
+  CognitoLogoutUriParameterName:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/cognito-logout-uri
+    Description: SSM parameter with the logout URI, published by infra/access/public-urls.yaml.
   GoogleClientId:
     Type: String
     Description: OAuth client ID from the operator's Google Cloud project; not secret.
@@ -78,9 +78,9 @@ Resources:
         - COGNITO
         - Google
       CallbackURLs:
-        - !Ref CoordinatorCallbackUri
+        - !Ref CognitoCallbackUriParameterName
       LogoutURLs:
-        - !Ref CoordinatorLogoutUri
+        - !Ref CognitoLogoutUriParameterName
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
   HostedLoginDomain:
@@ -131,14 +131,6 @@ Resources:
       Tier: Standard
       Value: !Sub 'https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
       Description: Cognito hosted login domain read by the access runtime.
-  CognitoCallbackParameter:
-    Type: AWS::SSM::Parameter
-    Properties:
-      Name: !Sub '/mcp/${Environment}/access/cognito-callback-uri'
-      Type: String
-      Tier: Standard
-      Value: !Ref CoordinatorCallbackUri
-      Description: Coordinator callback URI registered with the Cognito client.
 
 Outputs:
   UserPoolId:

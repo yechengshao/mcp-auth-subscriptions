@@ -33,7 +33,7 @@ test('Cognito create-mode template retains a self-registering public code-flow c
   const template = readFileSync('infra/access/auth.yaml', 'utf8');
   for (const requirement of ['DeletionPolicy: Retain','AllowAdminCreateUserOnly: false','GenerateSecret: false',
     'AllowedOAuthFlowsUserPoolClient: true','- code','- openid','- email','PreventUserExistenceErrors: ENABLED',
-    'CoordinatorCallbackUri','CoordinatorLogoutUri','AWS::Cognito::UserPoolDomain',
+    'CognitoCallbackUriParameterName','CognitoLogoutUriParameterName','AWS::SSM::Parameter::Value<String>','AWS::Cognito::UserPoolDomain',
     'AWS::Cognito::UserPoolIdentityProvider','ProviderName: Google','ProviderType: Google','- COGNITO','- Google',
     'GoogleClientSecret','NoEcho: true']) assert.ok(template.includes(requirement), requirement);
   for (const prohibited of ['Implicit','selfSignUp','AllowAdminCreateUserOnly: true']) assert.equal(template.includes(prohibited), false);

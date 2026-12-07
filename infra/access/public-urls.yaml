@@ -66,9 +66,31 @@ Resources:
       Tier: Standard
       Value: !If [IssuerIsSet, !Sub '${IssuerUrl}/billing', UNSET]
       Description: Stripe Checkout cancel return URL for the billing runtime. Derived from the issuer URL.
+  CognitoCallbackUriParameter:
+    Type: AWS::SSM::Parameter
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: !Sub '/mcp/${Environment}/access/cognito-callback-uri'
+      Type: String
+      Tier: Standard
+      Value: !If [IssuerIsSet, !Sub '${IssuerUrl}/oauth/cognito/callback', UNSET]
+      Description: Coordinator callback URI registered with the Cognito app client. Derived from the issuer URL.
+  CognitoLogoutUriParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/access/cognito-logout-uri'
+      Type: String
+      Tier: Standard
+      Value: !If [IssuerIsSet, !Sub '${IssuerUrl}/logout', UNSET]
+      Description: Coordinator logout URI registered with the Cognito app client. Derived from the issuer URL.
 Outputs:
   IssuerUrlParameterName:
     Value: !Ref IssuerUrlParameter
+  CognitoCallbackUriParameterName:
+    Value: !Ref CognitoCallbackUriParameter
+  CognitoLogoutUriParameterName:
+    Value: !Ref CognitoLogoutUriParameter
   ResourceUrlParameterName:
     Value: !Ref ResourceUrlParameter
   ResourceMetadataUrlParameterName:

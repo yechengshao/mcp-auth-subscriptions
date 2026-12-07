@@ -88,7 +88,9 @@ test('the Cognito settings are published by the auth stack and read by the acces
   assert.match(auth, /Environment:\n\s+Type: String\n\s+AllowedValues:\n\s+- development\n\s+- test\n\s+- production/);
   assert.match(auth, /CognitoIssuerParameter:[\s\S]*?Name: !Sub '\/mcp\/\$\{Environment\}\/access\/cognito-issuer'/);
   assert.match(auth, /CognitoClientIdParameter:[\s\S]*?Value: !Ref PublicOAuthClient/);
-  assert.match(auth, /CognitoCallbackParameter:[\s\S]*?Value: !Ref CoordinatorCallbackUri/);
+  assert.equal(auth.includes('CognitoCallbackParameter:'), false, 'the auth stack no longer owns the callback parameter');
+  assert.match(auth, /CallbackURLs:\n\s+- !Ref CognitoCallbackUriParameterName/);
+  assert.match(auth, /LogoutURLs:\n\s+- !Ref CognitoLogoutUriParameterName/);
   const runtime = load('infra/access/runtime.yaml');
   const vars = runtime.Resources.Function.Properties.Environment.Variables;
   assert.deepEqual(vars.ACCESS_COGNITO_DOMAIN_PARAMETER, { 'Fn::Sub': '/mcp/${Environment}/access/cognito-domain' });
@@ -103,6 +105,8 @@ test('public issuer and resource URLs are published as placeholders from a templ
   assert.match(template, /Name: !Sub '\/mcp\/\$\{Environment\}\/access\/issuer-url'/);
   assert.match(template, /Name: !Sub '\/mcp\/\$\{Environment\}\/access\/resource-url'/);
   assert.match(template, /AllowedPattern: '\^\(UNSET\|https:/);
+  assert.match(template, /CognitoCallbackUriParameter:[\s\S]*?DeletionPolicy: Retain[\s\S]*?Name: !Sub '\/mcp\/\$\{Environment\}\/access\/cognito-callback-uri'/);
+  assert.match(template, /CognitoLogoutUriParameter:[\s\S]*?Name: !Sub '\/mcp\/\$\{Environment\}\/access\/cognito-logout-uri'/);
 });
 
 test('gateway publishes its REST API ID and stage so billing can match plan mappings to this deployment', () => {
