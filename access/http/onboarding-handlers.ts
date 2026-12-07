@@ -20,6 +20,17 @@ function statusDocument(config: AccessConfiguration, context: BrowserContext): {
   return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
+function signedInDocument(config: AccessConfiguration, context: BrowserContext): { html: string; csp: string } {
+  const nonce = randomBytes(18).toString('base64url');
+  const resumeUrl = escapeHtml(endpoint(config, '/onboarding/resume'));
+  const billingUrl = escapeHtml(endpoint(config, '/billing'));
+  const csrf = escapeHtml(context.csrf);
+  // Counts down, then submits the resume form. Any interaction stops the countdown so the user can read the page.
+  const script = `(function(){const form=document.getElementById('resume');const note=document.getElementById('countdown');let left=5;let timer=setInterval(tick,1000);function tick(){left-=1;if(left<=0){clearInterval(timer);form.submit();return;}note.textContent='Continuing to your AI client in '+left+' seconds.';}function stop(){clearInterval(timer);note.textContent='Continue when you are ready.';}['pointerdown','keydown','focusin'].forEach(function(t){document.addEventListener(t,stop,{once:true});});document.getElementById('continue').addEventListener('click',function(){clearInterval(timer);});})();`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Signed in</title><body><main><h1>You are signed in</h1><p id="countdown">Continuing to your AI client in 5 seconds.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button id="continue">Continue now</button></form><p><a href="${billingUrl}">View subscription</a></p>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
+  return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
+}
+
 function sendFailure(response: Response, error: unknown, telemetry: Telemetry, operation: Operation): void {
   if (error instanceof OnboardingFailure) {
     if (error.retryable) response.set('retry-after', '5');
@@ -158,7 +169,7 @@ export function createOnboardingHandlers(config: AccessConfiguration, sessions: 
           response.type('html').send(renderPlanPage(config, context, page.offers.plans, page.offers.catalog_version));
           return;
         }
-        const document = statusDocument(config, context);
+        const document = page.kind === 'eligible' ? signedInDocument(config, context) : statusDocument(config, context);
         response.set('content-security-policy', document.csp).status(200).type('html').send(document.html);
       } catch (error) { sendFailure(response, error, telemetry, 'http.status'); }
     }, status, checkout, resume, orderStatus, billingReturn,

@@ -155,3 +155,28 @@ test('resume requires CSRF before it emits a redirect to the original OAuth call
   assert.equal(accepted.status, 303);
   assert.equal(accepted.location, 'https://chatgpt.example.invalid/callback?code=code_fixture&state=state_fixture');
 });
+
+test('an eligible user sees a 5 second countdown page that resumes the OAuth flow and keeps plan and sign-out actions', async () => {
+  const response: { status: number; headers: Record<string, string>; body?: string } = { status: 0, headers: {} };
+  const res = {
+    status(code: number) { response.status = code; return this; },
+    set(name: string, text: string) { response.headers[name.toLowerCase()] = text; return this; },
+    type() { return this; },
+    send(body: string) { response.body = body; return this; },
+  } as unknown as Response;
+  const onboardingWithEligible = createOnboardingHandlers(config, {
+    async context() { return context; },
+    csrf() {},
+  } as unknown as BrowserSessions, {
+    async page() { return { kind: 'eligible' as const }; },
+  } as unknown as Onboarding, new Telemetry({ service: 'access', environment: 'test', release: 'countdown_fixture' }, { sink: () => undefined })).onboarding;
+  await onboardingWithEligible(context, {} as Request, res);
+  assert.equal(response.status, 200);
+  assert.match(response.body!, /You are signed in/);
+  assert.match(response.body!, /id="resume" method="post" action="https:\/\/access\.example\.invalid\/onboarding\/resume"/);
+  assert.match(response.body!, /href="https:\/\/access\.example\.invalid\/billing"/);
+  assert.match(response.body!, /action="https:\/\/access\.example\.invalid\/logout"/);
+  assert.match(response.body!, /let left=5/);
+  assert.match(response.headers['content-security-policy']!, /script-src 'nonce-/);
+  assert.match(response.headers['content-security-policy']!, /form-action 'self' https:\/\/checkout\.stripe\.com https:\/\/claude\.ai https:\/\/chatgpt\.com claude: https:\/\/login\.example\.invalid;/);
+});
