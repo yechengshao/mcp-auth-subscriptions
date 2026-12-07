@@ -15,7 +15,6 @@
   },
   "include": [
     "billing/**/*.ts",
-    "scripts/**/*.ts",
     "access/**/*.ts",
     "tests/**/*.ts",
     "observability/**/*.ts",

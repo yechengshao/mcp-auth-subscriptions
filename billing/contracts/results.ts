@@ -22,7 +22,6 @@ const successPayloads: Record<string, Schema> = {
   listPlans: planList, createCheckout: checkout, getOrder: orderStatus, reconcileOrder: orderStatus,
   quoteUpgrade: quote, confirmUpgrade: checkout,
   manageSubscription: object({ subscription_id: id, next_action: constant('select_upgrade') }),
-  revokeEntitlement: object({ allowed: constant(false), outcome_detail: choice('revoked', 'already_disabled') }),
 };
 const base = { schema_version: constant(1), correlation_id: correlation, retryable: boolean, message: text };
 const supportPayload = object({ support_email: { type: 'string', pattern: '^[A-Za-z0-9.!#$%&\u0027*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$', maxLength: 254 } });
