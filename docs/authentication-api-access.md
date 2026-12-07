@@ -58,9 +58,10 @@ sequence. The order that matters for dependencies is:
    also published by the gateway. The provisioning budgets are code constants in
    `access/provisioning.ts`, not deploy inputs. The runtime refuses to start without the
    signing and billing configuration.
-6. **Authorizer.** Deploy `infra/access/authorizer.yaml` from the published ZIP with
+6. **Authorizer.** Build it with `npm run build:authorizer`, package it with `sam package`
+   into the release prefix, and deploy `infra/access/authorizer.yaml` with `sam deploy`.
    The issuer and route list are code constants, and its JWKS is `/jwks.json` on the
-   access service. It reads the release location from SSM, so it takes no artifact inputs.
+   access service. The template takes no artifact location or hash inputs.
 7. **Gateway.** Deploy `infra/access/gateway.yaml` with the service, access,
    billing webhook and authorizer alias ARNs, the metadata URL, and the stage name.
    The gateway stack also creates the basic usage plan on the API stage and outputs
@@ -189,7 +190,7 @@ deployments, including the failure cases.
 | Cognito stack `mcp-access-auth` in `ca-central-1` | Performed (`CREATE_COMPLETE`, updated 2026-11-26 with the coordinator callback `https://access.tradingview.chat/oauth/cognito/callback` and logout `https://access.tradingview.chat/logout`) |
 | Publication stack `mcp-access-publication` | Performed (`UPDATE_COMPLETE`, 2026-11-26; the authorizer publish role may write only `/mcp/<env>/authorizer/artifact-*`) |
 | Access image publication (ECR, immutable) | Performed 2026-11-26 (`access-2026-11-26.1`, after copying `package.json` into the image so the handler loads as an ES module) |
-| Authorizer ZIP publication | Performed 2026-11-26 (`authorizer-2026-11-26.2`; release location written to `/mcp/test/authorizer/artifact-*`) |
+| Authorizer ZIP publication | Performed 2026-11-26 (`authorizer-2026-11-26.2`; release location written to `/mcp/test/authorizer/artifact-*`). Superseded: the ZIP packager and SSM artifact parameters were removed; the authorizer is now packaged with `sam package`. |
 | Signing key stack `mcp-access-signing` | Performed (`CREATE_COMPLETE`); key ARN recorded |
 | Public JWK | Not configured; derived at runtime from the ARN in `/mcp/<env>/access/signing-key-arn` (cached by ARN) |
 | Storage stack for access tables `mcp-access-storage` | Performed (`CREATE_COMPLETE`, 2026-11-25) |

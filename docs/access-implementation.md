@@ -6,8 +6,8 @@ browser onboarding, and paid subscription management with quote-gated upgrades.
 Cloud deployment, native integration acceptance, the REST gateway/cutover and
 durable recovery acceptance remain unfinished.
 
-The authorizer now targets the managed Node.js 24.x ARM64 runtime. Its release is a
-ZIP uploaded as a versioned S3 object; the access HTTP runtime remains image-based.
+The authorizer targets the managed Node.js 24.x ARM64 runtime. It is built and packaged with AWS SAM
+(`sam build` bundles `authorizer/handler.ts` with esbuild; `sam package` uploads the bundle); the access HTTP runtime remains image-based.
 
 | Implemented code | Responsibility |
 |---|---|
@@ -26,7 +26,7 @@ ZIP uploaded as a versioned S3 object; the access HTTP runtime remains image-bas
 | access/handler.ts | Lambda composition root wiring DynamoDB, Cognito, KMS signing, billing alias and API Gateway ports |
 | infra/access/auth.yaml | Retained Cognito create-mode pool, admin-only enrollment, public code-flow client and fixed callbacks |
 | infra/access/storage.yaml | Retained on-demand AccessState, selective TTL and exact item-action policy |
-| infra/access/authorizer.yaml | Managed-runtime ARM64 ZIP authorizer/version/alias and telemetry-only role; no gateway or public invoke grant |
+| infra/access/authorizer.yaml | SAM function (esbuild bundle, managed Node.js 24.x ARM64) with auto-published `live` alias and telemetry-only role; no gateway or public invoke grant |
 | infra/access/runtime.yaml | Access container Lambda, scoped dependency IAM, X-Ray configuration and retained version/alias |
 
 The browser management routes use the same verified Cognito session and CSRF
@@ -40,28 +40,23 @@ ambiguous-credit cases only display the configured support contact.
 
 ## Local verification
 
-Run `npm ci` and `npm run check` at the repository root. The authorizer package test
-builds an isolated ZIP, checks its contents and checksums, extracts it, then invokes
-the actual Lambda handler against a simulated JWKS response. It needs no AWS
-credentials or source mount. The packager verifies that the installed `jose`
-version matches the authorizer's own manifest and lock, and includes no access,
-billing or test modules.
+Run `npm ci` and `npm run check` at the repository root. The authorizer template test
+checks the SAM template, its esbuild entry point, the alias wiring and the absence of
+hand-published artifact parameters. `npm ci` installs `esbuild` as a dev dependency;
+the build also needs the AWS SAM CLI (`aws-sam-cli`) on the PATH. Build the authorizer locally with:
 
 ```sh
-npm run package:authorizer
+npm run build:authorizer
 ```
 
-The ZIP and `.metadata.json` sidecar are written under `.artifacts/`. The sidecar
-records source, lockfile, build-config and package SHA-256 values; use its
-`packageSha256Base64` value when rendering the immutable Lambda version. This is
-local packaging evidence only. No artifact publication, cloud deployment or live
-AWS/provider request has run.
+The output is `.aws-sam/build/`. This is local build evidence only. No artifact
+publication, cloud deployment or live AWS/provider request has run.
 
 ## Separate publication setup
 
 `infra/access/publication.yaml` prepares two independent publisher identities:
 one can push immutable, scan-on-push Access images to its retained ECR repository;
-the other can add authorizer ZIPs only under the versioned S3 prefix
+the other can add authorizer SAM packages only under the versioned S3 prefix
 `access/authorizer/*`. Neither publisher can deploy Lambda, change a gateway,
 read/write application data, publish Billing artifacts, or alter the other
 component's artifacts. The template reuses the account's existing GitHub OIDC
@@ -78,44 +73,46 @@ immutable build configuration:
 | `access-publish` | `ACCESS_ECR_REPOSITORY_URI`, `AWS_REGION`, `NODE_BUILD_IMAGE`, `LAMBDA_RUNTIME_IMAGE` | `ACCESS_PUBLISH_ROLE_ARN` |
 | `authorizer-publish` | `AUTHORIZER_ARTIFACT_BUCKET`, `AWS_REGION` | `AUTHORIZER_PUBLISH_ROLE_ARN` |
 
-Manually dispatch **Publish Access Lambda image** or **Publish native authorizer
-ZIP** from `main` with a new release label. Each workflow runs the required
+Manually dispatch **Publish Access Lambda image** or **Publish authorizer SAM
+package** from `main` with a new release label. Each workflow runs the required
 checks and produces evidence with its source commit and immutable digest or S3
 object version. A ZIP upload uses a unique workflow-attempt key and the version ID
 returned by S3, so the Lambda renderer can pin the precise object. These workflows
-were run earlier for the access image and authorizer ZIP (see the status table in
-`authentication-api-access.md`). They do not deploy an Access Lambda, activate an
+were run earlier for the access image and the earlier authorizer ZIP (see the status table in
+`authentication-api-access.md`); that ZIP run predates the SAM migration. They do not deploy an Access Lambda, activate an
 authorizer version, or change API Gateway.
 
 ## Authorizer configuration for later deployment
 
-Upload the ZIP once to the approved versioned S3 release prefix. Use its exact
-bucket, key and S3 object version plus the package hash from the sidecar to render
-a retained Lambda version:
+The authorizer is built and packaged by AWS SAM. `infra/access/authorizer.yaml` is a SAM
+template (`Transform: AWS::Serverless-2016-10-31`) whose function uses `BuildMethod: esbuild`
+with entry point `authorizer/handler.ts`. `sam build` bundles the handler and its shared
+modules, and `sam package` uploads the bundle to the release prefix and writes a packaged
+template that points at it.
 
 ```sh
-npm run render:authorizer -- \
-  'mcp-release-artifacts' \
-  'authorizer/test/REPLACE_WITH_PACKAGE_SHA256.zip' \
-  'REPLACE_WITH_S3_OBJECT_VERSION' \
-  'REPLACE_WITH_BASE64_PACKAGE_SHA256' \
-  /tmp/authorizer-release.yaml
-cfn-lint /tmp/authorizer-release.yaml
+npm run build:authorizer
+sam package --template-file .aws-sam/build/template.yaml \
+  --s3-bucket 'mcp-release-artifacts' --s3-prefix 'authorizer/test/REPLACE_WITH_RELEASE' \
+  --output-template-file /tmp/authorizer-packaged.json
+sam deploy --template-file /tmp/authorizer-packaged.json --stack-name 'mcp-authorizer-test' \
+  --capabilities CAPABILITY_IAM --parameter-overrides \
+  Environment=test FunctionName='REPLACE_WITH_FUNCTION_NAME' ReleaseId='REPLACE_WITH_RELEASE_ID' \
+  TelemetryPolicyArn='REPLACE_WITH_AUTHORIZER_TELEMETRY_POLICY_ARN' TracingMode=PassThrough
 ```
 
-The template reads the immutable artifact location (bucket, key, S3 version and
-SHA-256) from SSM under `/mcp/<env>/authorizer/artifact-*`, which the publish workflow
-writes after its evidence check. It pins the function code to that version and
-`CodeSha256`. Supply a new `ReleaseId` whenever the release changes so CloudFormation
-publishes a version with the new code. Provide FunctionName, Environment, ReleaseId and
-the **authorizer** TelemetryPolicyArn from the shared observability stack. The issuer,
-resource, clock skew and route list are code constants (`authorizer/handler.ts`), and
-the JWKS URL is derived from the issuer, so there is no JwksUri or AuthorizerConfig input. The CloudFormation
-deployment identity needs read access to that artifact; the Lambda execution role
-does not. The function/log-group names and TracingMode must match the telemetry
-stack. Do not substitute a storage/signing/billing policy. No Function URL exists.
-Gateway-owned invoke permission, REQUEST identity source, TTL 0, AUTHORIZER key
-source and paid REST methods are owned by `infra/access/gateway.yaml`, deployed
+Provide FunctionName, Environment, ReleaseId and the **authorizer** TelemetryPolicyArn from
+the shared observability stack. `ReleaseId` sets `MCP_RELEASE`; use a new value for each
+release. SAM publishes a new Lambda version when the bundled code changes and moves the
+`live` alias to it. The template takes no artifact location or hash inputs. The deployment
+identity needs write access to the release prefix for `sam package` and the permissions
+`sam deploy` requires; the Lambda execution role needs no artifact access. The function and
+log-group names and TracingMode must match the telemetry stack. Do not substitute a
+storage/signing/billing policy. No Function URL exists.
+
+The authorizer's route list is code (`authorizer/handler.ts`): `POST mcp` and
+`GET health`, each requiring `mcp:invoke`. Gateway-owned invoke permission, REQUEST identity
+source, TTL 0, AUTHORIZER key source and paid REST methods are owned by `infra/access/gateway.yaml`, deployed
 2026-11-26.
 
 `infra/access/auth.yaml` always creates a new user pool. It never reuses or modifies an
@@ -216,7 +213,7 @@ simulated locally; no end-to-end live provider or host behavior is established.
 
 The container definition and Lambda runtime template are present. A local Docker
 daemon is unavailable in this environment, so the ARM64 image has not been built or
-smoke-tested here. The authorizer ZIP package test is local and separate. No
+smoke-tested here. The authorizer SAM build check is local and separate. No
 artifact has been published, no AWS resource has been deployed, and live client,
 host, webhook, usage-plan and X-Ray delivery checks remain pending. Billing
 implementation/setup is documented separately in [billing setup](billing-setup.md).

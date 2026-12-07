@@ -55,7 +55,7 @@ Replace these values per account. Nothing here is copied from this project.
 | Environment name (`test` or `production`) | You choose | Every stack |
 | GitHub OIDC provider ARN | Existing account provider (do not create a second one) | `infra/billing/publication.yaml`, `infra/access/publication.yaml` |
 | GitHub subject prefix `repo:<owner>@<id>/<repo>@<id>` | Your repo owner and repo IDs | Both publication stacks |
-| Artifact bucket name for the authorizer ZIP | You create it | `infra/access/authorizer.yaml` |
+| Release bucket for the authorizer SAM package | You create it | `sam package` (publish workflow and deploy) |
 | Google OAuth client ID and client secret | Google Cloud console | `infra/access/auth.yaml` (secret is NoEcho) |
 | Callback and logout URLs for your real hosts | Your domain | `infra/access/auth.yaml` |
 | Stripe account ID (`acct_...`) | Stripe Dashboard | Billing runtime |
@@ -90,11 +90,11 @@ only needs to exist before the stacks that read its values. Record every output.
 | 3 | `mcp-access-storage` (`infra/access/storage.yaml`) and `mcp-billing-storage` (`infra/billing/storage.yaml`) | Access and billing tables, stream | `access/state-table-name` and billing table names |
 | 4 | `mcp-observability-test` (`infra/observability/template.yaml`), first pass with the placeholder REST API ID; second pass after step 11 | Log groups, telemetry policies, X-Ray rule | Telemetry policy ARNs (stack outputs), read by steps 7, 9 and 10 |
 | 5 | `mcp-access-publication` (`infra/access/publication.yaml`) | GitHub OIDC publish roles, ECR repo, release bucket | `access/image-uri` (placeholder), role permissions for the publish workflows |
-| 6 | Publish workflows, run from `main` with an approved environment | Access image and authorizer ZIP | `access/image-uri`; `authorizer/artifact-bucket`, `-key`, `-version`, `-sha256` |
+| 6 | Publish workflows, run from `main` with an approved environment | Access image and authorizer SAM package | `access/image-uri`; the authorizer package uploads to its release prefix (no SSM parameters) |
 | 7 | `mcp-billing-test` (`infra/billing/runtime.yaml`) | Billing Lambda with `live` alias, queue, DLQ | `billing/alias-arn` |
 | 8 | `mcp-access-public-urls-test` (`infra/access/public-urls.yaml`) | Issuer, resource and metadata URLs | `access/issuer-url`, `access/resource-url`, `access/resource-metadata-url` |
 | 9 | `mcp-access-runtime-test` (`infra/access/runtime.yaml`) | Access Lambda with `live` alias | `access/alias-arn` |
-| 10 | `mcp-authorizer-test` (`infra/access/authorizer.yaml`) | Authorizer Lambda from the published ZIP | `authorizer/alias-arn` |
+| 10 | `mcp-authorizer-test` (`infra/access/authorizer.yaml`) | Authorizer Lambda built and packaged by SAM | `authorizer/alias-arn` |
 | 11 | `mcp-access-gateway-test` (`infra/access/gateway.yaml`) | REST API, stage, methods, logging role | `access-api/rest-api-id`, `access-api/stage`, `access-api/usage-plan-id` |
 | 12 | `mcp-access-domain-test` (`infra/access/domain.yaml`) | Certificate, regional custom domain, Route 53 alias | Nothing; reads the REST API ID and stage |
 

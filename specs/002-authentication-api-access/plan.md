@@ -12,7 +12,7 @@ Cognito human PKCE → billing plan/order/Stripe → committed entitlement → n
 | `authorizer/` | Independently packaged managed Node.js 24.x/ARM64 Lambda ZIP; direct REST REQUEST handler using `methodArn`; signature/claim validation without datastore reads; exact-method policy and usageIdentifierKey; TTL 0 |
 | `infra/access/auth.yaml`, `infra/access/storage.yaml`, `infra/access/runtime.yaml`, `infra/access/authorizer.yaml` | Create-mode Cognito, retained AccessState, separate Access and JWT-only authorizer functions, versions, roles and telemetry configuration; no REST gateway |
 | `infra/access/gateway.yaml` | Base REST API, then all methods/integrations/permissions, deployment/named stage, discovery/GatewayResponses and native tier plans |
-| Publication/verifiers | Protected OIDC publishing: authorizer ZIP to a versioned S3 artifact prefix, access image to ECR; read-only cutover manifest and separate local/live access evidence |
+| Publication/verifiers | Protected OIDC publishing: authorizer SAM package to a versioned S3 artifact prefix, access image to ECR; read-only cutover manifest and separate local/live access evidence |
 
 Use strict TypeScript/NodeNext and pinned Node.js LTS/ARM64 runtimes. Each component owns a lock/config; CI installs, typechecks, builds, tests emitted JS and packages production dependencies only. Keep access/authorizer/billing packages and roles isolated. Authorizer: managed Node.js 24.x ZIP, compiled modules plus production dependencies; JWT validation and public JWKS only, no Docker deployment.
 
