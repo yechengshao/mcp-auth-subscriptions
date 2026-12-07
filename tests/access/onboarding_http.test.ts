@@ -174,7 +174,7 @@ test('an eligible user sees a signed-in page whose button counts down 5 seconds,
   assert.equal(response.status, 200);
   assert.match(response.body!, /You are signed in/);
   assert.match(response.body!, /id="resume" method="post" action="https:\/\/access\.example\.invalid\/onboarding\/resume"/);
-  assert.match(response.body!, /href="https:\/\/access\.example\.invalid\/billing"/);
+  assert.match(response.body!, /href="https:\/\/access\.example\.invalid\/login"/);
   assert.match(response.body!, /action="https:\/\/access\.example\.invalid\/logout"/);
   assert.match(response.body!, /let left=5/);
   assert.match(response.body!, /Continue to your AI client \(5\)/);

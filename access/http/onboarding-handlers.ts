@@ -23,11 +23,12 @@ function statusDocument(config: AccessConfiguration, context: BrowserContext): {
 function signedInDocument(config: AccessConfiguration, context: BrowserContext): { html: string; csp: string } {
   const nonce = randomBytes(18).toString('base64url');
   const resumeUrl = escapeHtml(endpoint(config, '/onboarding/resume'));
-  const billingUrl = escapeHtml(endpoint(config, '/billing'));
+  // /billing redirects onboarding sessions back here, so the subscription link starts a management sign-in via /login.
+  const subscriptionUrl = escapeHtml(endpoint(config, '/login'));
   const csrf = escapeHtml(context.csrf);
   // The button carries the countdown. Clicking it submits the resume form at once; at zero the same form is submitted automatically.
   const script = `(function(){const form=document.getElementById('resume');const button=document.getElementById('continue');let left=5;function label(){button.textContent='Continue to your AI client ('+left+')';}label();const timer=setInterval(function(){left-=1;if(left<=0){clearInterval(timer);form.submit();return;}label();},1000);})();`;
-  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Signed in</title><body><main><h1>You are signed in</h1><p>You will continue to your AI client automatically.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button id="continue" type="submit">Continue to your AI client (5)</button></form><p><a href="${billingUrl}">View subscription</a></p>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${pageFontHead}<title>Signed in</title><body><main><h1>You are signed in</h1><p>You will continue to your AI client automatically.</p><form id="resume" method="post" action="${resumeUrl}"><input type="hidden" name="csrf_token" value="${csrf}"><button id="continue" type="submit">Continue to your AI client (5)</button></form><p><a href="${subscriptionUrl}">View subscription</a></p>${logoutForm(config, context)}</main><script nonce="${nonce}">${script}</script></body></html>`;
   return { html, csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://checkout.stripe.com https://claude.ai https://chatgpt.com claude: ${logoutRedirectOrigin(config)}; ${pageFontCsp}; frame-ancestors 'none'; base-uri 'none'` };
 }
 
