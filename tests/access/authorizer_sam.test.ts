@@ -11,7 +11,7 @@ test('authorizer template is a SAM template that builds the handler from source 
   assert.equal(fn.Type, 'AWS::Serverless::Function');
   assert.equal(fn.Metadata.BuildMethod, 'esbuild');
   assert.deepEqual(fn.Metadata.BuildProperties.EntryPoints, ['authorizer/handler.ts']);
-  assert.equal(fn.Metadata.BuildProperties.Format, 'esm');
+  assert.equal(fn.Metadata.BuildProperties.Format, 'cjs');
   assert.equal(fn.Properties.CodeUri, '../..');
   assert.equal(fn.Properties.Handler, 'handler.handler');
   assert.equal(fn.Properties.Runtime, 'nodejs24.x');

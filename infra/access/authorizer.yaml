@@ -43,7 +43,7 @@ Resources:
       BuildMethod: esbuild
       BuildProperties:
         Target: es2023
-        Format: esm
+        Format: cjs
         Minify: false
         EntryPoints:
         - authorizer/handler.ts
