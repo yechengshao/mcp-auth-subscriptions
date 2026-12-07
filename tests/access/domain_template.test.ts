@@ -24,10 +24,11 @@ test('domain template uses a regional API Gateway domain with TLS 1.2 and maps i
 
 test('domain template writes the alias record into the hosted zone the deploy input names', () => {
   assert.match(template, /Type: AWS::Route53::RecordSet/);
-  assert.match(template, /HostedZoneId: !Ref HostedZoneId\n\s+Name: !Ref DomainName\n\s+Type: A/);
+  assert.match(template, /HostedZoneId: '\{\{resolve:ssm:\/mcp\/dns\/chartivex-market\/hosted-zone-id\}\}'\n\s+Name: !Ref DomainName\n\s+Type: A/);
+  assert.equal(/HostedZoneId:\n\s+Type:/.test(template), false, 'zone ID is not an overridable deploy parameter');
   assert.match(template, /DNSName: !GetAtt ApiDomainName\.RegionalDomainName/);
+  assert.match(template, /Name: !Ref DomainName/);
   assert.match(template, /HostedZoneId: !GetAtt ApiDomainName\.RegionalHostedZoneId/);
-  assert.match(template, /HostedZoneId:\n\s+Type: AWS::SSM::Parameter::Value<String>\n\s+Default: \/mcp\/dns\/chartivex-market\/hosted-zone-id/);
   assert.equal(/Z00722586W60PHIOIIYF/.test(template), false);
 });
 
