@@ -121,7 +121,7 @@ test('browser return ignores Stripe query claims and status is a CSRF-protected 
   assert.match(String(returned.body), /name="csrf_token" value="csrf_fixture"/);
   assert.doesNotMatch(String(returned.body), /cs_secret_fixture|payment_status/);
   assert.match(returned.headers['content-security-policy']!, /script-src 'nonce-/);
-  assert.match(returned.headers['content-security-policy']!, /form-action 'self' https:\/\/checkout\.stripe\.com https:\/\/claude\.ai https:\/\/chatgpt\.com claude:;/);
+  assert.match(returned.headers['content-security-policy']!, /form-action 'self' https:\/\/checkout\.stripe\.com https:\/\/claude\.ai https:\/\/chatgpt\.com claude: https:\/\/login\.example\.invalid;/);
   assert.deepEqual(value.calls, []);
 
   const denied = await invoke(value.handlers.status, { method: 'POST', origin: 'https://evil.example.invalid', body: { csrf_token: 'csrf_fixture' } });

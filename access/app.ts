@@ -1,6 +1,7 @@
 import express from 'express';
 import { isDeepStrictEqual } from 'node:util';
 import { validateAccessConfiguration, type AccessConfiguration } from './config.js';
+import { logoutRedirectOrigin } from './http/cookies.js';
 import { BrowserSessions } from './sessions.js';
 import type { PublicKeySource } from './signing.js';
 import { accessErrors } from './http/errors.js';
@@ -23,6 +24,7 @@ export async function createAccessApp(input: AccessConfiguration, sessions: Brow
   }
 
   const app = express();
+  const formActionOrigins = `https://checkout.stripe.com ${logoutRedirectOrigin(config)}`;
   app.disable('x-powered-by');
   app.use((_request, response, next) => {
     response.set({
@@ -31,7 +33,7 @@ export async function createAccessApp(input: AccessConfiguration, sessions: Brow
       // Browsers send Origin: null on form posts under no-referrer; this policy keeps a real Origin for the CSRF check.
       'referrer-policy': 'strict-origin-when-cross-origin',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': `default-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com; ${pageFontCsp}; base-uri 'none'`,
+      'content-security-policy': `default-src 'none'; frame-ancestors 'none'; form-action 'self' ${formActionOrigins}; ${pageFontCsp}; base-uri 'none'`,
     });
     next();
   });

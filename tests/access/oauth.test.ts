@@ -511,7 +511,9 @@ test('the page policy lets forms redirect to Stripe Checkout and nowhere else', 
   const value = await fixture();
   const response = await invoke(value.handler, 'GET', '/.well-known/oauth-authorization-server');
   const policy = responseHeader(response, 'content-security-policy') ?? '';
-  assert.match(policy, /form-action 'self' https:\/\/checkout\.stripe\.com(;|$)/);
+  assert.match(policy, /form-action 'self' https:\/\/checkout\.stripe\.com /);
+  assert.ok(policy.includes(`form-action 'self' https://checkout.stripe.com ${new URL(config.cognito.domain).origin}`),
+    'forms may follow the logout redirect to the Cognito hosted-login origin');
 });
 
 test('the token endpoint ignores unrecognized fields instead of refusing the request', async () => {

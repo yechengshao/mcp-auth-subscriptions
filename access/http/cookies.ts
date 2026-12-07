@@ -31,6 +31,11 @@ export function escapeHtml(value: unknown) {
   return String(value).replace(/[&<>"']/g, char => entities[char]!);
 }
 
+/** The Cognito hosted-login origin: the browser must be allowed to follow the logout redirect there. */
+export function logoutRedirectOrigin(config: AccessConfiguration) {
+  return new URL(config.cognito.domain).origin;
+}
+
 export function logoutForm(config: AccessConfiguration, context: BrowserContext) {
   const action = escapeHtml(endpoint(config, '/logout'));
   return `<form method="post" action="${action}"><input type="hidden" name="csrf_token" value="${escapeHtml(context.csrf)}"><button>Sign out</button></form>`;
