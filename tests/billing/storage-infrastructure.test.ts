@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadTemplate } from '../support/template.js';
 
-const template = () => JSON.parse(readFileSync('infra/billing/storage.yaml', 'utf8'));
+const template = () => loadTemplate('infra/billing/storage.yaml');
 test('billing storage retains exactly two encrypted on-demand tables without financial TTL', () => {
   const t = template();
   const tables = Object.values(t.Resources).filter((r: any) => r.Type === 'AWS::DynamoDB::Table') as any[];

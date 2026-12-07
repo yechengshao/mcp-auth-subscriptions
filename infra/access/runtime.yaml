@@ -1,374 +1,181 @@
-{
-  "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Access OAuth/onboarding HTTP runtime; reads billing eligibility only and invokes the exact billing alias.",
-  "Parameters": {
-    "Environment": {
-      "Type": "String",
-      "AllowedValues": [
-        "development",
-        "test",
-        "production"
-      ],
-      "Default": "test"
-    },
-    "FunctionName": {
-      "Type": "String",
-      "AllowedPattern": "[A-Za-z][A-Za-z0-9_-]{0,47}"
-    },
-    "ImageUri": {
-      "Type": "AWS::SSM::Parameter::Value<String>",
-      "Default": "/mcp/test/access/image-uri",
-      "Description": "SSM parameter holding the tested access image URI (published by the publish workflow)."
-    },
-    "StateTableName": {
-      "Type": "String"
-    },
-    "StateTableArn": {
-      "Type": "String",
-      "AllowedPattern": "arn:aws:dynamodb:[a-z0-9-]+:[0-9]{12}:table/[A-Za-z0-9_.-]+"
-    },
-    "EntitlementTableName": {
-      "Type": "String"
-    },
-    "EntitlementTableArn": {
-      "Type": "String",
-      "AllowedPattern": "arn:aws:dynamodb:[a-z0-9-]+:[0-9]{12}:table/[A-Za-z0-9_.-]+"
-    },
-    "TelemetryPolicyArn": {
-      "Type": "String"
-    },
-    "SigningKeyArn": {
-      "Type": "String",
-      "AllowedPattern": "arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-    },
-    "TokenTtlSeconds": {
-      "Type": "Number",
-      "MinValue": 60,
-      "MaxValue": 3600,
-      "Default": 3600
-    },
-    "ReleaseId": {
-      "Type": "String",
-      "AllowedPattern": "[A-Za-z0-9_.-]{1,96}"
-    },
-    "TracingMode": {
-      "Type": "String",
-      "AllowedValues": [
-        "Active",
-        "PassThrough"
-      ],
-      "Default": "PassThrough"
-    }
-  },
-  "Resources": {
-    "Role": {
-      "Type": "AWS::IAM::Role",
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com"
-              },
-              "Action": "sts:AssumeRole"
-            }
-          ]
-        },
-        "ManagedPolicyArns": [
-          {
-            "Ref": "TelemetryPolicyArn"
-          }
-        ],
-        "Policies": [
-          {
-            "PolicyName": "AccessDependencies",
-            "PolicyDocument": {
-              "Version": "2012-10-17",
-              "Statement": [
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "dynamodb:GetItem",
-                    "dynamodb:PutItem",
-                    "dynamodb:ConditionCheckItem"
-                  ],
-                  "Resource": {
-                    "Ref": "StateTableArn"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "dynamodb:GetItem",
-                    "dynamodb:ConditionCheckItem"
-                  ],
-                  "Resource": {
-                    "Ref": "EntitlementTableArn"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "lambda:InvokeFunction",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:mcp-billing-${Environment}:live"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "ssm:GetParameter",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/billing/alias-arn"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "kms:Sign",
-                  "Resource": {
-                    "Ref": "SigningKeyArn"
-                  },
-                  "Condition": {
-                    "StringEquals": {
-                      "kms:SigningAlgorithm": "RSASSA_PKCS1_V1_5_SHA_256"
-                    }
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "kms:GetPublicKey",
-                  "Resource": {
-                    "Ref": "SigningKeyArn"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "ssm:GetParameter",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/signing-key-arn"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "ssm:GetParameter",
-                  "Resource": [
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access-api/rest-api-id"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access-api/stage"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-issuer"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-client-id"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-domain"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-callback-uri"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/issuer-url"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/resource-url"
-                    }
-                  ]
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "apigateway:POST",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apikeys"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "apigateway:GET",
-                  "Resource": [
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apikeys"
-                    },
-                    {
-                      "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans"
-                    }
-                  ]
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "apigateway:POST",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans/*/keys"
-                  }
-                },
-                {
-                  "Effect": "Allow",
-                  "Action": "apigateway:DELETE",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans/*/keys/*"
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
-    "Function": {
-      "Type": "AWS::Lambda::Function",
-      "Properties": {
-        "FunctionName": {
-          "Ref": "FunctionName"
-        },
-        "PackageType": "Image",
-        "Code": {
-          "ImageUri": {
-            "Ref": "ImageUri"
-          }
-        },
-        "Role": {
-          "Fn::GetAtt": [
-            "Role",
-            "Arn"
-          ]
-        },
-        "Architectures": [
-          "arm64"
-        ],
-        "MemorySize": 512,
-        "Timeout": 30,
-        "TracingConfig": {
-          "Mode": {
-            "Ref": "TracingMode"
-          }
-        },
-        "Environment": {
-          "Variables": {
-            "MCP_SERVICE": "access",
-            "MCP_ENVIRONMENT": {
-              "Ref": "Environment"
-            },
-            "MCP_RELEASE": {
-              "Ref": "ReleaseId"
-            },
-            "ACCESS_STATE_TABLE": {
-              "Ref": "StateTableName"
-            },
-            "BILLING_ENTITLEMENTS_TABLE": {
-              "Ref": "EntitlementTableName"
-            },
-            "ACCESS_AWS_ACCOUNT_ID": {
-              "Ref": "AWS::AccountId"
-            },
-            "BILLING_ALIAS_PARAMETER_NAME": {
-              "Fn::Sub": "/mcp/${Environment}/billing/alias-arn"
-            },
-            "ACCESS_SIGNING_KEY_ARN_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/signing-key-arn"
-            },
-            "ACCESS_COGNITO_ISSUER_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/cognito-issuer"
-            },
-            "ACCESS_COGNITO_CLIENT_ID_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/cognito-client-id"
-            },
-            "ACCESS_COGNITO_DOMAIN_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/cognito-domain"
-            },
-            "ACCESS_COGNITO_CALLBACK_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/cognito-callback-uri"
-            },
-            "ACCESS_ISSUER_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/issuer-url"
-            },
-            "ACCESS_RESOURCE_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access/resource-url"
-            },
-            "ACCESS_STAGE_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access-api/stage"
-            },
-            "ACCESS_REST_API_ID_PARAMETER": {
-              "Fn::Sub": "/mcp/${Environment}/access-api/rest-api-id"
-            },
-            "ACCESS_TOKEN_TTL_SECONDS": {
-              "Ref": "TokenTtlSeconds"
-            }
-          }
-        }
-      }
-    },
-    "Version": {
-      "Type": "AWS::Lambda::Version",
-      "DeletionPolicy": "Retain",
-      "UpdateReplacePolicy": "Retain",
-      "Properties": {
-        "FunctionName": {
-          "Ref": "Function"
-        },
-        "Description": {
-          "Ref": "ReleaseId"
-        }
-      }
-    },
-    "Alias": {
-      "Type": "AWS::Lambda::Alias",
-      "Properties": {
-        "Name": "live",
-        "FunctionName": {
-          "Ref": "Function"
-        },
-        "FunctionVersion": {
-          "Fn::GetAtt": [
-            "Version",
-            "Version"
-          ]
-        }
-      }
-    },
-    "AccessAliasParameter": {
-      "Type": "AWS::SSM::Parameter",
-      "Properties": {
-        "Name": {
-          "Fn::Sub": "/mcp/${Environment}/access/alias-arn"
-        },
-        "Type": "String",
-        "Tier": "Standard",
-        "Value": {
-          "Ref": "Alias"
-        },
-        "Description": "Access live alias ARN. Read by consumers at runtime."
-      }
-    }
-  },
-  "Outputs": {
-    "AccessAliasArn": {
-      "Value": {
-        "Ref": "Alias"
-      }
-    },
-    "AccessRoleArn": {
-      "Value": {
-        "Fn::GetAtt": [
-          "Role",
-          "Arn"
-        ]
-      }
-    },
-    "AccessFunctionArn": {
-      "Value": {
-        "Fn::GetAtt": [
-          "Function",
-          "Arn"
-        ]
-      }
-    },
-    "AccessAliasParameterName": {
-      "Value": {
-        "Fn::Sub": "/mcp/${Environment}/access/alias-arn"
-      }
-    }
-  }
-}
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Access OAuth/onboarding HTTP runtime; reads billing eligibility only and invokes the exact billing alias.
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues:
+    - development
+    - test
+    - production
+    Default: test
+  FunctionName:
+    Type: String
+    AllowedPattern: '[A-Za-z][A-Za-z0-9_-]{0,47}'
+  ImageUri:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/image-uri
+    Description: SSM parameter holding the tested access image URI (published by the publish workflow).
+  StateTableName:
+    Type: String
+  StateTableArn:
+    Type: String
+    AllowedPattern: arn:aws:dynamodb:[a-z0-9-]+:[0-9]{12}:table/[A-Za-z0-9_.-]+
+  EntitlementTableName:
+    Type: String
+  EntitlementTableArn:
+    Type: String
+    AllowedPattern: arn:aws:dynamodb:[a-z0-9-]+:[0-9]{12}:table/[A-Za-z0-9_.-]+
+  TelemetryPolicyArn:
+    Type: String
+  SigningKeyArn:
+    Type: String
+    AllowedPattern: arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+  TokenTtlSeconds:
+    Type: Number
+    MinValue: 60
+    MaxValue: 3600
+    Default: 3600
+  ReleaseId:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
+  TracingMode:
+    Type: String
+    AllowedValues:
+    - Active
+    - PassThrough
+    Default: PassThrough
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: lambda.amazonaws.com
+          Action: sts:AssumeRole
+      ManagedPolicyArns:
+      - !Ref 'TelemetryPolicyArn'
+      Policies:
+      - PolicyName: AccessDependencies
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:ConditionCheckItem
+            Resource: !Ref 'StateTableArn'
+          - Effect: Allow
+            Action:
+            - dynamodb:GetItem
+            - dynamodb:ConditionCheckItem
+            Resource: !Ref 'EntitlementTableArn'
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:mcp-billing-${Environment}:live'
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/billing/alias-arn'
+          - Effect: Allow
+            Action: kms:Sign
+            Resource: !Ref 'SigningKeyArn'
+            Condition:
+              StringEquals:
+                kms:SigningAlgorithm: RSASSA_PKCS1_V1_5_SHA_256
+          - Effect: Allow
+            Action: kms:GetPublicKey
+            Resource: !Ref 'SigningKeyArn'
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/signing-key-arn'
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access-api/rest-api-id'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access-api/stage'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-issuer'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-client-id'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-domain'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-callback-uri'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/issuer-url'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/resource-url'
+          - Effect: Allow
+            Action: apigateway:POST
+            Resource: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apikeys'
+          - Effect: Allow
+            Action: apigateway:GET
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apikeys'
+            - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans'
+          - Effect: Allow
+            Action: apigateway:POST
+            Resource: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans/*/keys'
+          - Effect: Allow
+            Action: apigateway:DELETE
+            Resource: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans/*/keys/*'
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref 'FunctionName'
+      PackageType: Image
+      Code:
+        ImageUri: !Ref 'ImageUri'
+      Role: !GetAtt 'Role.Arn'
+      Architectures:
+      - arm64
+      MemorySize: 512
+      Timeout: 30
+      TracingConfig:
+        Mode: !Ref 'TracingMode'
+      Environment:
+        Variables:
+          MCP_SERVICE: access
+          MCP_ENVIRONMENT: !Ref 'Environment'
+          MCP_RELEASE: !Ref 'ReleaseId'
+          ACCESS_STATE_TABLE: !Ref 'StateTableName'
+          BILLING_ENTITLEMENTS_TABLE: !Ref 'EntitlementTableName'
+          ACCESS_AWS_ACCOUNT_ID: !Ref 'AWS::AccountId'
+          BILLING_ALIAS_PARAMETER_NAME: !Sub '/mcp/${Environment}/billing/alias-arn'
+          ACCESS_SIGNING_KEY_ARN_PARAMETER: !Sub '/mcp/${Environment}/access/signing-key-arn'
+          ACCESS_COGNITO_ISSUER_PARAMETER: !Sub '/mcp/${Environment}/access/cognito-issuer'
+          ACCESS_COGNITO_CLIENT_ID_PARAMETER: !Sub '/mcp/${Environment}/access/cognito-client-id'
+          ACCESS_COGNITO_DOMAIN_PARAMETER: !Sub '/mcp/${Environment}/access/cognito-domain'
+          ACCESS_COGNITO_CALLBACK_PARAMETER: !Sub '/mcp/${Environment}/access/cognito-callback-uri'
+          ACCESS_ISSUER_PARAMETER: !Sub '/mcp/${Environment}/access/issuer-url'
+          ACCESS_RESOURCE_PARAMETER: !Sub '/mcp/${Environment}/access/resource-url'
+          ACCESS_STAGE_PARAMETER: !Sub '/mcp/${Environment}/access-api/stage'
+          ACCESS_REST_API_ID_PARAMETER: !Sub '/mcp/${Environment}/access-api/rest-api-id'
+          ACCESS_TOKEN_TTL_SECONDS: !Ref 'TokenTtlSeconds'
+  Version:
+    Type: AWS::Lambda::Version
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FunctionName: !Ref 'Function'
+      Description: !Ref 'ReleaseId'
+  Alias:
+    Type: AWS::Lambda::Alias
+    Properties:
+      Name: live
+      FunctionName: !Ref 'Function'
+      FunctionVersion: !GetAtt 'Version.Version'
+  AccessAliasParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/access/alias-arn'
+      Type: String
+      Tier: Standard
+      Value: !Ref 'Alias'
+      Description: Access live alias ARN. Read by consumers at runtime.
+Outputs:
+  AccessAliasArn:
+    Value: !Ref 'Alias'
+  AccessRoleArn:
+    Value: !GetAtt 'Role.Arn'
+  AccessFunctionArn:
+    Value: !GetAtt 'Function.Arn'
+  AccessAliasParameterName:
+    Value: !Sub '/mcp/${Environment}/access/alias-arn'

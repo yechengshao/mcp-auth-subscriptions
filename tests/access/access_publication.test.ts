@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadTemplate } from '../support/template.js';
 
-const template = JSON.parse(readFileSync('infra/access/publication.yaml', 'utf8'));
+const template = loadTemplate('infra/access/publication.yaml');
 
 test('access and authorizer publishers use separate protected GitHub environments', () => {
   const accessTrust = template.Resources.AccessPublisherRole.Properties.AssumeRolePolicyDocument.Statement[0];
@@ -125,7 +126,7 @@ test('the access publisher may write only the tested image URI parameter, after 
 });
 
 test('the access runtime reads its image URI from SSM at deploy time', () => {
-  const runtime = JSON.parse(readFileSync('infra/access/runtime.yaml', 'utf8'));
+  const runtime = loadTemplate('infra/access/runtime.yaml');
   assert.equal(runtime.Parameters.ImageUri.Type, 'AWS::SSM::Parameter::Value<String>');
   assert.equal(runtime.Parameters.ImageUri.Default, '/mcp/test/access/image-uri');
 });

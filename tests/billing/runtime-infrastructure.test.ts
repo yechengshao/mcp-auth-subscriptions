@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runtimeConfig } from '../../billing/handler.js';
 import { budgets } from '../fixtures/storage.js';
-const template = JSON.parse(readFileSync('infra/billing/runtime.yaml', 'utf8'));
+import { loadTemplate } from '../support/template.js';
+const template = loadTemplate('infra/billing/runtime.yaml');
 test('billing runtime has one ARM64 function and only billing background delivery', () => {
   const resources = Object.values(template.Resources) as any[];
   assert.equal(resources.filter(r => r.Type === 'AWS::Lambda::Function').length, 1);
@@ -22,7 +23,7 @@ test('billing runtime has one ARM64 function and only billing background deliver
   for (const forbidden of ['cognito:', 'apigateway:', 'ssm:*', 'dynamodb:Scan', 'lambda:InvokeFunction']) assert.equal(policy.includes(forbidden), false);
 });
 test('Pipe filter matches storage contract and literal generation keeps DynamoDB N out of JSON numbers', () => {
-  const storage = JSON.parse(readFileSync('infra/billing/storage.yaml', 'utf8'));
+  const storage = loadTemplate('infra/billing/storage.yaml');
   const pipe = template.Resources.Pipe.Properties;
   assert.equal(pipe.SourceParameters.FilterCriteria.Filters[0].Pattern, storage.Outputs.ReconciliationInsertFilter.Value);
   const filter = JSON.parse(storage.Outputs.ReconciliationInsertFilter.Value);
@@ -33,7 +34,7 @@ test('Pipe filter matches storage contract and literal generation keeps DynamoDB
   assert.equal(input.includes('payment_intent'), false);
 });
 test('the billing runtime publishes a new Lambda version for each image, so no renderer is needed', () => {
-  const runtime = JSON.parse(readFileSync('infra/billing/runtime.yaml', 'utf8'));
+  const runtime = loadTemplate('infra/billing/runtime.yaml');
   const version = runtime.Resources.Version;
   assert.equal(version.Type, 'AWS::Lambda::Version');
   assert.deepEqual(version.Properties.Description, { Ref: 'ImageUri' }, 'the version description follows the image, a replacement property');
@@ -56,14 +57,14 @@ test('runtime configuration rejects budget/IaC drift and cross-account sources',
 });
 
 test('billing runtime grants no invoke permission to the access role; access calls billing through its own IAM policy', () => {
-  const template = JSON.parse(readFileSync('infra/billing/runtime.yaml', 'utf8'));
+  const template = loadTemplate('infra/billing/runtime.yaml');
   assert.equal(template.Parameters.AccessRoleArn, undefined);
   const permissions = Object.values(template.Resources).filter((value: any) => value.Type === 'AWS::Lambda::Permission');
   assert.deepEqual(permissions.map((value: any) => value.Properties.Principal), ['events.amazonaws.com']);
 });
 
 test('billing runtime publishes its live alias ARN under the shared /mcp/<environment>/<component>/<name> convention', () => {
-  const template = JSON.parse(readFileSync('infra/billing/runtime.yaml', 'utf8'));
+  const template = loadTemplate('infra/billing/runtime.yaml');
   const parameter = template.Resources.AliasParameter;
   assert.equal(parameter.Type, 'AWS::SSM::Parameter');
   assert.deepEqual(parameter.Properties.Name, { 'Fn::Sub': '/mcp/${Environment}/billing/alias-arn' });
@@ -72,11 +73,13 @@ test('billing runtime publishes its live alias ARN under the shared /mcp/<enviro
 });
 
 test('billing image is published to SSM by the workflow and read by the runtime, not passed at deploy time', () => {
-  const runtime = JSON.parse(readFileSync('infra/billing/runtime.yaml', 'utf8'));
+  const runtime = loadTemplate('infra/billing/runtime.yaml');
   assert.equal(runtime.Parameters.ImageUri.Type, 'AWS::SSM::Parameter::Value<String>');
   assert.equal(runtime.Parameters.ImageUri.Default, '/mcp/test/billing/image-uri');
-  const publication = readFileSync('infra/billing/publication.yaml', 'utf8');
-  assert.match(publication, /"Action": "ssm:PutParameter", "Resource": \{ "Fn::Sub": "arn:\$\{AWS::Partition\}:ssm:\$\{AWS::Region\}:\$\{AWS::AccountId\}:parameter\/mcp\/\$\{Environment\}\/billing\/image-uri" \}/);
+  const imageParameter = JSON.stringify({ 'Fn::Sub': 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/billing/image-uri' });
+  const grantsImagePut = (value: unknown): boolean => Array.isArray(value) ? value.some(grantsImagePut) :
+    value !== null && typeof value === 'object' && ((value as Record<string, unknown>).Action === 'ssm:PutParameter' && JSON.stringify((value as Record<string, unknown>).Resource) === imageParameter || Object.values(value as object).some(grantsImagePut));
+  assert.ok(grantsImagePut(loadTemplate('infra/billing/publication.yaml')), 'publication grants SSM PutParameter on the image URI only');
   const workflow = readFileSync('.github/workflows/publish-billing-image.yml', 'utf8');
   assert.match(workflow, /aws ssm put-parameter --region "\$AWS_REGION" --name "\/mcp\/test\/billing\/image-uri" --type String --value "\$IMAGE_URI" --overwrite/);
   assert.ok(workflow.indexOf('Publish the tested image URI to SSM') > workflow.indexOf('Smoke test the pushed ARM64 image'), 'SSM is written only after the smoke test');

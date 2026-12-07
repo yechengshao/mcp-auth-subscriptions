@@ -88,7 +88,7 @@ only needs to exist before the stacks that read its values. Record every output.
 | 1 | `mcp-access-auth`, `infra/access/auth.yaml` | Cognito pool, PKCE client, Google IdP | `access/cognito-issuer`, `cognito-client-id`, `cognito-domain`, `cognito-callback-uri` |
 | 2 | `mcp-access-signing`, `infra/access/signing.yaml` | KMS RS256 signing key | `access/signing-key-arn` |
 | 3 | `mcp-access-storage` (`infra/access/storage.yaml`) and `mcp-billing-storage` (`infra/billing/storage.yaml`) | Access and billing tables, stream | `access/state-table-name` and billing table names |
-| 4 | `mcp-observability-test` (`infra/observability/template.json`), first pass with the placeholder REST API ID; second pass after step 11 | Log groups, telemetry policies, X-Ray rule | Telemetry policy ARNs (stack outputs), read by steps 7, 9 and 10 |
+| 4 | `mcp-observability-test` (`infra/observability/template.yaml`), first pass with the placeholder REST API ID; second pass after step 11 | Log groups, telemetry policies, X-Ray rule | Telemetry policy ARNs (stack outputs), read by steps 7, 9 and 10 |
 | 5 | `mcp-access-publication` (`infra/access/publication.yaml`) | GitHub OIDC publish roles, ECR repo, release bucket | `access/image-uri` (placeholder), role permissions for the publish workflows |
 | 6 | Publish workflows, run from `main` with an approved environment | Access image and authorizer ZIP | `access/image-uri`; `authorizer/artifact-bucket`, `-key`, `-version`, `-sha256` |
 | 7 | `mcp-billing-test` (`infra/billing/runtime.yaml`) | Billing Lambda with `live` alias, queue, DLQ | `billing/alias-arn` |

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { loadTemplate } from '../support/template.js';
 
-const load = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const load = (path: string) => loadTemplate(path);
 const parameterOf = (template: any, logicalId: string) => template.Resources[logicalId].Properties;
 
 test('producers publish their consumer-facing values under the /mcp/<environment>/<component>/<name> convention', () => {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { accessDependencyGrants, authorizerLogPolicy } from '../../access/contracts/infrastructure.js';
+import { loadTemplate } from '../support/template.js';
 
 /** The gateway deployment's logical ID changes each release, so tests find it by type. */
 function deploymentOf(template: { Resources: Record<string, any> }): any {
@@ -38,7 +39,7 @@ test('Cognito create-mode template retains a self-registering public code-flow c
   for (const prohibited of ['Implicit','selfSignUp','AllowAdminCreateUserOnly: true']) assert.equal(template.includes(prohibited), false);
 });
 test('prepared authorizer function has only the telemetry role and no public or service invoke surface', () => {
-  const template = JSON.parse(readFileSync('infra/access/authorizer.yaml', 'utf8'));
+  const template = loadTemplate('infra/access/authorizer.yaml');
   // Source resources: role, SAM function (SAM adds its version and live alias at transform time) and the published alias parameter (publish-only, no grant).
   assert.equal(Object.keys(template.Resources).length, 3);
   assert.equal(template.Resources.AliasParameter.Type, 'AWS::SSM::Parameter');
@@ -53,7 +54,7 @@ test('prepared authorizer function has only the telemetry role and no public or 
 });
 
 test('access HTTP runtime is digest-pinned, traced, and constrained to its three dependencies', () => {
-  const template = JSON.parse(readFileSync('infra/access/runtime.yaml', 'utf8'));
+  const template = loadTemplate('infra/access/runtime.yaml');
   const role = template.Resources.Role.Properties;
   assert.deepEqual(role.ManagedPolicyArns, [{ Ref: 'TelemetryPolicyArn' }]);
   const statements = role.Policies[0].PolicyDocument.Statement.filter((value: Record<string, unknown>) => value.Effect === 'Allow');
@@ -97,7 +98,7 @@ test('access Lambda image uses the managed runtime, production install and exclu
   // dist/contracts/schema.js resolves its JSON schema relative to dist/, so the file must sit at the same relative path.
   assert.match(dockerfile, /COPY --from=build \/app\/specs\/003-billing-subscriptions\/contracts\/service-term\.schema\.json \.\/dist\/specs\/003-billing-subscriptions\/contracts\/service-term\.schema\.json/);
   // The image URI is read from SSM at deploy time; the workflow only writes a digest-pinned URI there.
-  assert.match(readFileSync('infra/access/runtime.yaml', 'utf8'), /"Type": "AWS::SSM::Parameter::Value<String>"/);
+  assert.equal(loadTemplate('infra/access/runtime.yaml').Parameters.ImageUri?.Type, 'AWS::SSM::Parameter::Value<String>');
   assert.match(readFileSync('access/Dockerfile.dockerignore', 'utf8'), /node_modules/);
 });
 test('access templates use no cross-stack imports, so stack outputs reach other stacks only as parameters', () => {
@@ -128,7 +129,7 @@ test('access provisioning retries and budgets are finite and bounded', async () 
 });
 
 test('signing key template creates one retained RSA 2048 signing key in KMS with no key material parameters', () => {
-  const template = JSON.parse(readFileSync('infra/access/signing.yaml', 'utf8'));
+  const template = loadTemplate('infra/access/signing.yaml');
   assert.equal(template.Parameters.SigningKeyJson, undefined);
   const key = template.Resources.SigningKey;
   assert.equal(key.Type, 'AWS::KMS::Key');
@@ -149,7 +150,7 @@ test('signing key template creates one retained RSA 2048 signing key in KMS with
 
 test('REST gateway: paid MCP and health are the only API-key methods, every route uses the intended alias, and HTTP API fields stay out', () => {
   const text = readFileSync('infra/access/gateway.yaml', 'utf8');
-  const template = JSON.parse(text);
+  const template = loadTemplate('infra/access/gateway.yaml');
   for (const forbidden of ['ProtocolType', 'PayloadFormatVersion', 'AutoDeploy', 'AWS::Lambda::Url', 'FunctionUrl']) assert.equal(text.includes(forbidden), false);
   const plans = Object.entries(template.Resources).filter(([, value]: [string, any]) => value.Type === 'AWS::ApiGateway::UsagePlan') as [string, any][];
   assert.equal(plans.length, 1, 'exactly one usage plan, owned by the gateway stack');
@@ -196,10 +197,10 @@ test('REST gateway: paid MCP and health are the only API-key methods, every rout
 
 test('access functions keep their log groups in observability; the gateway owns only its access log group and publishes the REST API ID', () => {
   for (const file of ['infra/access/runtime.yaml', 'infra/access/authorizer.yaml']) {
-    const template = JSON.parse(readFileSync(file, 'utf8'));
+    const template = loadTemplate(file);
     assert.equal(Object.values(template.Resources).some((value: any) => value.Type === 'AWS::Logs::LogGroup'), false, file);
   }
-  const gateway = JSON.parse(readFileSync('infra/access/gateway.yaml', 'utf8'));
+  const gateway = loadTemplate('infra/access/gateway.yaml');
   const groups = Object.entries(gateway.Resources).filter(([, value]: [string, any]) => value.Type === 'AWS::Logs::LogGroup');
   assert.deepEqual(groups.map(([name]) => name), ['AccessLogGroup']);
   assert.deepEqual(gateway.Resources.AccessLogGroup.Properties.LogGroupName, { 'Fn::Sub': '/aws/apigateway/mcp-access-${StageName}/access' });

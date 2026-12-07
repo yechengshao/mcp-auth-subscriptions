@@ -1,312 +1,153 @@
-{
-  "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Retained billing storage only. AWS-owned encryption; native DynamoDB metrics. No runtime or background delivery resources.",
-  "Resources": {
-    "BillingState": {
-      "Type": "AWS::DynamoDB::Table",
-      "DeletionPolicy": "Retain",
-      "UpdateReplacePolicy": "Retain",
-      "Properties": {
-        "BillingMode": "PAY_PER_REQUEST",
-        "DeletionProtectionEnabled": true,
-        "KeySchema": [
-          {
-            "AttributeName": "PK",
-            "KeyType": "HASH"
-          },
-          {
-            "AttributeName": "SK",
-            "KeyType": "RANGE"
-          }
-        ],
-        "AttributeDefinitions": [
-          {
-            "AttributeName": "PK",
-            "AttributeType": "S"
-          },
-          {
-            "AttributeName": "SK",
-            "AttributeType": "S"
-          },
-          {
-            "AttributeName": "due_partition",
-            "AttributeType": "S"
-          },
-          {
-            "AttributeName": "due_sort",
-            "AttributeType": "S"
-          }
-        ],
-        "PointInTimeRecoverySpecification": {
-          "PointInTimeRecoveryEnabled": true
-        },
-        "TableName": {
-          "Fn::Sub": "${AWS::StackName}-state"
-        },
-        "StreamSpecification": {
-          "StreamViewType": "NEW_IMAGE"
-        },
-        "GlobalSecondaryIndexes": [
-          {
-            "IndexName": "DueWork",
-            "KeySchema": [
-              {
-                "AttributeName": "due_partition",
-                "KeyType": "HASH"
-              },
-              {
-                "AttributeName": "due_sort",
-                "KeyType": "RANGE"
-              }
-            ],
-            "Projection": {
-              "ProjectionType": "KEYS_ONLY"
-            }
-          }
-        ]
-      }
-    },
-    "BillingEntitlements": {
-      "Type": "AWS::DynamoDB::Table",
-      "DeletionPolicy": "Retain",
-      "UpdateReplacePolicy": "Retain",
-      "Properties": {
-        "BillingMode": "PAY_PER_REQUEST",
-        "DeletionProtectionEnabled": true,
-        "KeySchema": [
-          {
-            "AttributeName": "PK",
-            "KeyType": "HASH"
-          },
-          {
-            "AttributeName": "SK",
-            "KeyType": "RANGE"
-          }
-        ],
-        "AttributeDefinitions": [
-          {
-            "AttributeName": "PK",
-            "AttributeType": "S"
-          },
-          {
-            "AttributeName": "SK",
-            "AttributeType": "S"
-          }
-        ],
-        "PointInTimeRecoverySpecification": {
-          "PointInTimeRecoveryEnabled": true
-        },
-        "TableName": {
-          "Fn::Sub": "${AWS::StackName}-entitlements"
-        }
-      }
-    },
-    "BillingStoragePolicy": {
-      "Type": "AWS::IAM::ManagedPolicy",
-      "Properties": {
-        "PolicyDocument": {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Effect": "Allow",
-              "Action": [
-                "dynamodb:GetItem",
-                "dynamodb:PutItem",
-                "dynamodb:ConditionCheckItem"
-              ],
-              "Resource": [
-                {
-                  "Fn::GetAtt": [
-                    "BillingState",
-                    "Arn"
-                  ]
-                },
-                {
-                  "Fn::GetAtt": [
-                    "BillingEntitlements",
-                    "Arn"
-                  ]
-                }
-              ]
-            },
-            {
-              "Effect": "Allow",
-              "Action": [
-                "dynamodb:Query"
-              ],
-              "Resource": [
-                {
-                  "Fn::GetAtt": [
-                    "BillingState",
-                    "Arn"
-                  ]
-                },
-                {
-                  "Fn::Sub": "${BillingState.Arn}/index/DueWork"
-                }
-              ]
-            }
-          ]
-        }
-      }
-    },
-    "AccessEntitlementPolicy": {
-      "Type": "AWS::IAM::ManagedPolicy",
-      "Properties": {
-        "PolicyDocument": {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Effect": "Allow",
-              "Action": [
-                "dynamodb:GetItem",
-                "dynamodb:ConditionCheckItem"
-              ],
-              "Resource": {
-                "Fn::GetAtt": [
-                  "BillingEntitlements",
-                  "Arn"
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
-    "BillingStreamReadPolicy": {
-      "Type": "AWS::IAM::ManagedPolicy",
-      "Properties": {
-        "PolicyDocument": {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Effect": "Allow",
-              "Action": [
-                "dynamodb:DescribeStream",
-                "dynamodb:GetRecords",
-                "dynamodb:GetShardIterator"
-              ],
-              "Resource": {
-                "Fn::GetAtt": [
-                  "BillingState",
-                  "StreamArn"
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
-    "StateTableNameParameter": {
-      "Type": "AWS::SSM::Parameter",
-      "Properties": {
-        "Name": {
-          "Fn::Sub": "/mcp/${Environment}/billing/state-table-name"
-        },
-        "Type": "String",
-        "Tier": "Standard",
-        "Value": {
-          "Ref": "BillingState"
-        },
-        "Description": "Billing state table name."
-      }
-    },
-    "EntitlementsTableNameParameter": {
-      "Type": "AWS::SSM::Parameter",
-      "Properties": {
-        "Name": {
-          "Fn::Sub": "/mcp/${Environment}/billing/entitlements-table-name"
-        },
-        "Type": "String",
-        "Tier": "Standard",
-        "Value": {
-          "Ref": "BillingEntitlements"
-        },
-        "Description": "Billing entitlement projection table name."
-      }
-    },
-    "StateStreamArnParameter": {
-      "Type": "AWS::SSM::Parameter",
-      "Properties": {
-        "Name": {
-          "Fn::Sub": "/mcp/${Environment}/billing/state-stream-arn"
-        },
-        "Type": "String",
-        "Tier": "Standard",
-        "Value": {
-          "Fn::GetAtt": [
-            "BillingState",
-            "StreamArn"
-          ]
-        },
-        "Description": "Billing state table stream ARN."
-      }
-    }
-  },
-  "Outputs": {
-    "BillingStateName": {
-      "Value": {
-        "Ref": "BillingState"
-      }
-    },
-    "BillingStateArn": {
-      "Value": {
-        "Fn::GetAtt": [
-          "BillingState",
-          "Arn"
-        ]
-      }
-    },
-    "BillingEntitlementsName": {
-      "Value": {
-        "Ref": "BillingEntitlements"
-      }
-    },
-    "BillingEntitlementsArn": {
-      "Value": {
-        "Fn::GetAtt": [
-          "BillingEntitlements",
-          "Arn"
-        ]
-      }
-    },
-    "BillingStoragePolicyArn": {
-      "Value": {
-        "Ref": "BillingStoragePolicy"
-      }
-    },
-    "AccessEntitlementPolicyArn": {
-      "Value": {
-        "Ref": "AccessEntitlementPolicy"
-      }
-    },
-    "BillingStreamReadPolicyArn": {
-      "Value": {
-        "Ref": "BillingStreamReadPolicy"
-      }
-    },
-    "BillingStreamArn": {
-      "Value": {
-        "Fn::GetAtt": [
-          "BillingState",
-          "StreamArn"
-        ]
-      }
-    },
-    "ReconciliationInsertFilter": {
-      "Description": "Required filter for the future billing Pipe; the table stream itself is unfiltered.",
-      "Value": "{\"eventName\":[\"INSERT\"],\"dynamodb\":{\"Keys\":{\"SK\":{\"S\":[{\"prefix\":\"WORK#\"}]}},\"NewImage\":{\"entity_type\":{\"S\":[\"reconciliation_work\"]},\"kind\":{\"S\":[\"reconcile_payment\"]},\"schema_version\":{\"N\":[\"1\"]},\"generation\":{\"N\":[\"1\"]}}}}"
-    }
-  },
-  "Parameters": {
-    "Environment": {
-      "Type": "String",
-      "AllowedValues": [
-        "development",
-        "test",
-        "production"
-      ],
-      "Default": "test"
-    }
-  }
-}
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Retained billing storage only. AWS-owned encryption; native DynamoDB metrics. No runtime or background delivery resources.
+Resources:
+  BillingState:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      KeySchema:
+      - AttributeName: PK
+        KeyType: HASH
+      - AttributeName: SK
+        KeyType: RANGE
+      AttributeDefinitions:
+      - AttributeName: PK
+        AttributeType: S
+      - AttributeName: SK
+        AttributeType: S
+      - AttributeName: due_partition
+        AttributeType: S
+      - AttributeName: due_sort
+        AttributeType: S
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TableName: !Sub '${AWS::StackName}-state'
+      StreamSpecification:
+        StreamViewType: NEW_IMAGE
+      GlobalSecondaryIndexes:
+      - IndexName: DueWork
+        KeySchema:
+        - AttributeName: due_partition
+          KeyType: HASH
+        - AttributeName: due_sort
+          KeyType: RANGE
+        Projection:
+          ProjectionType: KEYS_ONLY
+  BillingEntitlements:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      KeySchema:
+      - AttributeName: PK
+        KeyType: HASH
+      - AttributeName: SK
+        KeyType: RANGE
+      AttributeDefinitions:
+      - AttributeName: PK
+        AttributeType: S
+      - AttributeName: SK
+        AttributeType: S
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TableName: !Sub '${AWS::StackName}-entitlements'
+  BillingStoragePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - dynamodb:GetItem
+          - dynamodb:PutItem
+          - dynamodb:ConditionCheckItem
+          Resource:
+          - !GetAtt 'BillingState.Arn'
+          - !GetAtt 'BillingEntitlements.Arn'
+        - Effect: Allow
+          Action:
+          - dynamodb:Query
+          Resource:
+          - !GetAtt 'BillingState.Arn'
+          - !Sub '${BillingState.Arn}/index/DueWork'
+  AccessEntitlementPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - dynamodb:GetItem
+          - dynamodb:ConditionCheckItem
+          Resource: !GetAtt 'BillingEntitlements.Arn'
+  BillingStreamReadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - dynamodb:DescribeStream
+          - dynamodb:GetRecords
+          - dynamodb:GetShardIterator
+          Resource: !GetAtt 'BillingState.StreamArn'
+  StateTableNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/billing/state-table-name'
+      Type: String
+      Tier: Standard
+      Value: !Ref 'BillingState'
+      Description: Billing state table name.
+  EntitlementsTableNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/billing/entitlements-table-name'
+      Type: String
+      Tier: Standard
+      Value: !Ref 'BillingEntitlements'
+      Description: Billing entitlement projection table name.
+  StateStreamArnParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/billing/state-stream-arn'
+      Type: String
+      Tier: Standard
+      Value: !GetAtt 'BillingState.StreamArn'
+      Description: Billing state table stream ARN.
+Outputs:
+  BillingStateName:
+    Value: !Ref 'BillingState'
+  BillingStateArn:
+    Value: !GetAtt 'BillingState.Arn'
+  BillingEntitlementsName:
+    Value: !Ref 'BillingEntitlements'
+  BillingEntitlementsArn:
+    Value: !GetAtt 'BillingEntitlements.Arn'
+  BillingStoragePolicyArn:
+    Value: !Ref 'BillingStoragePolicy'
+  AccessEntitlementPolicyArn:
+    Value: !Ref 'AccessEntitlementPolicy'
+  BillingStreamReadPolicyArn:
+    Value: !Ref 'BillingStreamReadPolicy'
+  BillingStreamArn:
+    Value: !GetAtt 'BillingState.StreamArn'
+  ReconciliationInsertFilter:
+    Description: Required filter for the future billing Pipe; the table stream itself is unfiltered.
+    Value: '{"eventName":["INSERT"],"dynamodb":{"Keys":{"SK":{"S":[{"prefix":"WORK#"}]}},"NewImage":{"entity_type":{"S":["reconciliation_work"]},"kind":{"S":["reconcile_payment"]},"schema_version":{"N":["1"]},"generation":{"N":["1"]}}}}'
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues:
+    - development
+    - test
+    - production
+    Default: test

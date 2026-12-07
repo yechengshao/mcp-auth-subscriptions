@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadTemplate } from '../support/template.js';
 
-const template = JSON.parse(readFileSync('infra/billing/publication.yaml', 'utf8'));
+const template = loadTemplate('infra/billing/publication.yaml');
 
 test('billing publication role is restricted to the named GitHub environment and one ECR repository', () => {
   const role = template.Resources.BillingPublisherRole;

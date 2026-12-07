@@ -26,7 +26,7 @@ Four fixed CloudWatch EMF series are available: BillingWebhookCommitFailureCount
 
 ## AWS infrastructure
 
-`infra/observability/template.ts` generates the committed CloudFormation JSON (`npm run render:observability`). It prepares five log groups, scoped logging/conditional native X-Ray policies, a REST-stage 1% zero-reservoir sampling rule, one production dashboard and ten opt-in alarms. Production retention is 14 days, other environments 3; retained groups still expire their events under that policy.
+`infra/observability/template.yaml` is the CloudFormation template, written directly in YAML. It prepares five log groups, scoped logging/conditional native X-Ray policies, a REST-stage 1% zero-reservoir sampling rule, one production dashboard and ten opt-in alarms. Production retention is 14 days, other environments 3; retained groups still expire their events under that policy.
 
 The stack creates no function, gateway/stage/account, queue, table, customer secret or SNS subscription. Supply actual resource names, sampling priority, alarm thresholds/windows/missing-data policy and an existing permitted SNS destination. Alarms default disabled until those resources are ready. Function owners attach exported managed policies and merge `lambdaTelemetrySettings` into their runtime environment/TracingConfig. Gateway owners merge `gatewayStageSettings` and attach the log policy to the configured account logging role. No shared account setting is changed here.
 

@@ -20,7 +20,7 @@ Use Node.js 24 and run from the repository root:
 ```sh
 npm ci
 npm run check
-cfn-lint infra/observability/template.json infra/billing/*.yaml
+cfn-lint infra/observability/template.yaml infra/billing/*.yaml
 ```
 
 Tests inject simulated service responses into the actual SDK/HTTPS adapters.
@@ -95,7 +95,7 @@ than a blind new POST.
 
 ## 4. Prepare monitoring before the runtime
 
-Use `infra/observability/template.json` and its README to create the finite log
+Use `infra/observability/template.yaml` and its README to create the finite log
 groups, scoped write policies and economical alarms/dashboard. Its configured
 BillingFunctionName must match FunctionName here. Queue and Pipe names are FunctionName + `-reconcile`; the DLQ name is FunctionName + `-reconcile-dlq`, so monitoring can be configured before the runtime without circular stack imports. Supply its
 BillingTelemetryPolicyArn output as TelemetryPolicyArn, and its LambdaTracingMode

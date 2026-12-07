@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { authorizerSettings } from '../../authorizer/handler.js';
+import { loadTemplate } from '../support/template.js';
 
-const gateway = JSON.parse(readFileSync('infra/access/gateway.yaml', 'utf8'));
+const gateway = loadTemplate('infra/access/gateway.yaml');
 const publicUrls = readFileSync('infra/access/public-urls.yaml', 'utf8');
 
 test('gateway reads the protected-resource metadata URL from SSM, not from a deploy input or a literal', () => {

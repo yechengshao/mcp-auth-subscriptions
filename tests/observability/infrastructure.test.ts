@@ -1,9 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { observabilityTemplate, gatewayStageSettings, lambdaTelemetrySettings } from '../../infra/observability/template.js';
+import { loadTemplate } from '../support/template.js';
 type Resource = { Type: string; Condition?: string; DeletionPolicy?: string; UpdateReplacePolicy?: string; Properties: Record<string, unknown> };
-const template = observabilityTemplate() as { Parameters: Record<string, Record<string, unknown>>; Conditions: Record<string, unknown>; Resources: Record<string, Resource>; Outputs: Record<string, { Value: unknown }> };
+const template = loadTemplate('infra/observability/template.yaml') as { Parameters: Record<string, Record<string, unknown>>; Conditions: Record<string, unknown>; Resources: Record<string, Resource>; Outputs: Record<string, { Value: unknown }> };
+/** Fragment helpers that stage and function owners attach; the template itself only publishes the settings they must match. */
+function gatewayStageSettings(logGroupArn: unknown, format: unknown, tracing: unknown) {
+  return { TracingEnabled: tracing, AccessLogSetting: { DestinationArn: logGroupArn, Format: format },
+    MethodSettings: [{ ResourcePath: '/*', HttpMethod: '*', DataTraceEnabled: false, LoggingLevel: 'ERROR', MetricsEnabled: false }] };
+}
+function lambdaTelemetrySettings(tracingMode: unknown, service: string, environment: unknown, release: unknown) {
+  if (!['access','authorizer','billing'].includes(service)) throw new Error('invalid_observability_service');
+  return { TracingConfig: { Mode: tracingMode }, Environment: { Variables: { MCP_SERVICE: service, MCP_ENVIRONMENT: environment, MCP_RELEASE: release } } };
+}
 function conditions(environment: string, tracing = 'auto', alarms = 'false') {
   const parameters: Record<string, string> = { Environment: environment, Tracing: tracing, EnableAlarms: alarms };
   const evaluate = (value: unknown): unknown => {
@@ -19,9 +27,7 @@ function conditions(environment: string, tracing = 'auto', alarms = 'false') {
   return Object.fromEntries(Object.entries(template.Conditions).map(([name,value]) => [name, evaluate(value)]));
 }
 
-test('committed template matches its typed source and monitoring resource inventory', () => {
-  const generated = JSON.parse(readFileSync(new URL('../../../infra/observability/template.json', import.meta.url), 'utf8'));
-  assert.deepEqual(generated, template);
+test('committed YAML template matches the monitoring resource inventory', () => {
   const resources = Object.values(template.Resources);
   // The gateway access log group is owned by infra/access/gateway.yaml, so it is not declared here.
   assert.equal(resources.filter(r => r.Type === 'AWS::Logs::LogGroup').length, 4);

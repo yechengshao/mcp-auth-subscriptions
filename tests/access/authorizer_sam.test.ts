@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { loadTemplate } from '../support/template.js';
 
-const template = JSON.parse(readFileSync('infra/access/authorizer.yaml', 'utf8'));
+const template = loadTemplate('infra/access/authorizer.yaml');
 const fn = template.Resources.Function;
 
 test('authorizer template is a SAM template that builds the handler from source with esbuild', () => {

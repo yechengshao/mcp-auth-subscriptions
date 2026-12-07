@@ -8,6 +8,7 @@ import { identityPartition } from '../../billing/contracts/validate.js';
 import { Telemetry } from '../../observability/telemetry.js';
 import { catalog as catalogFixture, environment, identity, now, message as queueMessage } from '../fixtures/contracts.js';
 import { budgets, FakeQueue, FakeStripe, handlerConfig, MemoryBillingRepository, stripeAccount, webhookSecret } from '../fixtures/billing_memory.js';
+import { loadTemplate } from '../support/template.js';
 
 /*
  * Delivery evidence for B013. The composed billing Lambda handles every trigger kind (HTTP webhook, SQS batch,
@@ -109,7 +110,7 @@ test('outbox replay resends a stalled dispatch only after its lease and grace wi
 });
 
 test('the reconciliation DLQ receives a message only after five receives and accepts redrive only from its own queue', () => {
-  const runtime = JSON.parse(readFileSync('infra/billing/runtime.yaml', 'utf8')) as {
+  const runtime = loadTemplate('infra/billing/runtime.yaml') as {
     Resources: Record<string, { Properties: Record<string, any> }>;
   };
   const queue = runtime.Resources.Queue!.Properties;

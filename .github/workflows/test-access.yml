@@ -65,5 +65,5 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install --disable-pip-version-check aws-sam-cli==1.174.1 cfn-lint==1.59.0
       - run: npm run build:authorizer
-      - run: cfn-lint infra/observability/template.json infra/observability/alarm-topic.yaml infra/billing/*.yaml infra/access/*.yaml
+      - run: cfn-lint infra/observability/template.yaml infra/observability/alarm-topic.yaml infra/billing/*.yaml infra/access/*.yaml
       - run: git diff --check
