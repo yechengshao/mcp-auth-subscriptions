@@ -20,6 +20,8 @@ import { readCognitoSettings } from './cognito-settings.js';
 import { readPublicUrls } from './public-urls.js';
 import { Onboarding } from './onboarding.js';
 import { Management } from './management.js';
+import { cognitoAdmin } from './cognito-admin.js';
+import { isNativeOperationEvent, runNativeOperation } from './native-operations.js';
 const routeOperations: Record<string, Operation> = { '/authorize': 'http.authorize', '/login': 'http.login', '/oauth/cognito/callback': 'http.callback',
   '/billing': 'http.billing', '/billing/checkout': 'http.billing', '/billing/return': 'http.billing',
   '/billing/plans': 'http.billing', '/billing/status': 'http.billing', '/billing/portal': 'http.billing',
@@ -62,7 +64,8 @@ export async function composeAccessHandler(config: AccessConfiguration, sessions
     return observed(value, context);
   };
 }
-let initialized: Promise<Awaited<ReturnType<typeof composeAccessHandler>>> | undefined;
+interface AccessRuntime { http: Awaited<ReturnType<typeof composeAccessHandler>>; native: (event: unknown) => Promise<unknown> }
+let initialized: Promise<AccessRuntime> | undefined;
 export async function handler(event: unknown, context: InvocationContext) {
   try {
     if (!initialized) initialized = (async () => {
@@ -99,8 +102,13 @@ export async function handler(event: unknown, context: InvocationContext) {
       const onboarding = new Onboarding(store, billing, provisioner, telemetry);
       const management = new Management(store, billing, provisioner, telemetry);
       const extension = createOAuthExtension({ config, sessions, tokens, onboarding, management, telemetry });
-      return composeAccessHandler(config, sessions, keys, telemetry, extension);
+      const admin = cognitoAdmin(config.cognito.issuer, telemetry);
+      const nativeConfig = { environment: config.environment, issuer: config.cognito.issuer };
+      return { http: await composeAccessHandler(config, sessions, keys, telemetry, extension),
+        native: (event: unknown) => runNativeOperation(event, nativeConfig, admin, telemetry) };
     })().catch(() => { initialized = undefined; throw new Error('access_configuration_failed'); });
-    return await (await initialized)(event, context);
+    const runtime = await initialized;
+    if (isNativeOperationEvent(event)) return await runtime.native(event);
+    return await runtime.http(event, context);
   } catch { throw new Error('access_invocation_failed'); }
 }

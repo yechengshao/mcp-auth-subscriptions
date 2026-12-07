@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Operator revocation function. Invoked directly by operators; ends the billing entitlement, then disables and signs out the Cognito user. Holds no DynamoDB permissions.
+Description: Operator revocation function. Invoked directly by operators; ends the billing entitlement, then asks the access service to disable the Cognito user. Holds no Cognito or DynamoDB permissions.
 Parameters:
   Environment:
     Type: String
@@ -15,15 +15,13 @@ Parameters:
   CognitoIssuer:
     Type: String
     AllowedPattern: 'https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
-  UserPoolId:
-    Type: String
-    AllowedPattern: '[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
-  UserPoolArn:
-    Type: String
-    AllowedPattern: 'arn:aws:cognito-idp:[a-z0-9-]+:[0-9]{12}:userpool/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
   BillingFunctionName:
     Type: String
     Default: mcp-billing-test
+  AccessFunctionName:
+    Type: String
+    Default: mcp-access-test
+    AllowedPattern: '[A-Za-z][A-Za-z0-9_-]{0,47}'
   ReleaseId:
     Type: String
     AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
@@ -53,13 +51,9 @@ Resources:
           Statement:
           - Effect: Allow
             Action: lambda:InvokeFunction
-            Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${BillingFunctionName}:live'
-          - Effect: Allow
-            Action:
-            - cognito-idp:ListUsers
-            - cognito-idp:AdminDisableUser
-            - cognito-idp:AdminUserGlobalSignOut
-            Resource: !Ref 'UserPoolArn'
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${BillingFunctionName}:live'
+            - !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${AccessFunctionName}:live'
   Function:
     Type: AWS::Serverless::Function
     Metadata:
@@ -86,8 +80,8 @@ Resources:
           MCP_ENVIRONMENT: !Ref 'Environment'
           MCP_RELEASE: !Ref 'ReleaseId'
           REVOCATION_ISSUER: !Ref 'CognitoIssuer'
-          REVOCATION_USER_POOL_ID: !Ref 'UserPoolId'
           REVOCATION_BILLING_FUNCTION: !Ref 'BillingFunctionName'
+          REVOCATION_ACCESS_FUNCTION: !Ref 'AccessFunctionName'
   Version:
     Type: AWS::Lambda::Version
     DeletionPolicy: Retain
@@ -103,8 +97,8 @@ Resources:
       FunctionVersion: !GetAtt 'Version.Version'
   OperatorInvokePolicy:
     Type: AWS::IAM::ManagedPolicy
-    Description: Attach to operator roles or users that may run revocations. Grants invoke on the revocation live alias only.
     Properties:
+      Description: Attach to operator roles or users that may run revocations. Grants invoke on the revocation live alias only.
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
