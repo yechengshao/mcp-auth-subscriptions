@@ -27,7 +27,17 @@ test('domain template writes the alias record into the hosted zone the deploy in
   assert.match(template, /HostedZoneId: !Ref HostedZoneId\n\s+Name: !Ref DomainName\n\s+Type: A/);
   assert.match(template, /DNSName: !GetAtt ApiDomainName\.RegionalDomainName/);
   assert.match(template, /HostedZoneId: !GetAtt ApiDomainName\.RegionalHostedZoneId/);
-  assert.match(template, /HostedZoneId:\n\s+Type: String\n\s+Default: Z00722586W60PHIOIIYF\n\s+AllowedPattern: '\^Z/);
+  assert.match(template, /HostedZoneId:\n\s+Type: AWS::SSM::Parameter::Value<String>\n\s+Default: \/mcp\/dns\/chartivex-market\/hosted-zone-id/);
+  assert.equal(/Z00722586W60PHIOIIYF/.test(template), false);
+});
+
+test('dns template creates the chartivex.market zone once, retains it, and publishes its ID to SSM', () => {
+  const dns = readFileSync('infra/access/dns.yaml', 'utf8');
+  assert.match(dns, /PublicHostedZone:\n\s+Type: AWS::Route53::HostedZone\n\s+DeletionPolicy: Retain/);
+  assert.match(dns, /Name: !Ref ZoneName/);
+  assert.match(dns, /Name: \/mcp\/dns\/chartivex-market\/hosted-zone-id\n\s+Type: String/);
+  assert.match(dns, /Value: !Ref PublicHostedZone/);
+  assert.match(dns, /NameServers:\n[\s\S]*GetAtt PublicHostedZone\.NameServers/);
 });
 
 test('domain template publishes no secrets and takes no URLs or stage names as deploy inputs beyond the host and zone', () => {
