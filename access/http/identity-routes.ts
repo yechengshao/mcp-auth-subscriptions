@@ -39,7 +39,7 @@ export function identityRoutes(config: AccessConfiguration, sessions: BrowserSes
   // Cognito returns the browser here after ending its own session (logout_uri); no session is needed.
   router.get('/logout', (_request, response) => {
     clearSessionCookies(config, response);
-    response.status(200).type('html').send(signedOutPage(endpoint(config, '/login')));
+    response.status(200).type('html').send(signedOutPage());
   });
   return router;
 }
@@ -51,7 +51,7 @@ function cognitoLogoutUrl(config: AccessConfiguration) {
   return url.toString();
 }
 
-function signedOutPage(loginUrl: string) {
+function signedOutPage() {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Signed out</title>` +
-    `<body><main><h1>You are signed out</h1><p><a href="${escapeHtml(loginUrl)}">Sign in again</a></p></main></body></html>`;
+    `<body><main><h1>You are signed out</h1><p>Close this page and reconnect from Claude to sign in again.</p></main></body></html>`;
 }
