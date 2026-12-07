@@ -1,16 +1,16 @@
-export type Service = 'access' | 'authorizer' | 'billing';
+export type Service = 'access' | 'admin' | 'authorizer' | 'billing';
 export type Environment = 'development' | 'test' | 'production';
 export const operations = [
   'http.authorize', 'http.callback', 'http.token', 'http.status', 'http.resume', 'http.login', 'http.billing', 'http.discovery', 'http.register',
   'authorizer.validate', 'billing.webhook', 'billing.listPlans', 'billing.createCheckout', 'billing.getOrder',
   'billing.reconcileOrder', 'billing.quoteUpgrade', 'billing.confirmUpgrade', 'billing.manageSubscription', 'billing.openPortal',
   'billing.reconcile', 'billing.replay', 'lambda.invoke_billing', 'dynamodb.read', 'dynamodb.transact',
-  'native.disableUser', 'cognito.request', 'jwks.request', 'ssm.catalog', 'ssm.secret', 'kms.signing', 'gateway.provision', 'stripe.request', 'sqs.publish',
+  'native.disableUser', 'admin.revokeUser', 'lambda.invoke_access', 'ssm.alias', 'cognito.request', 'jwks.request', 'ssm.catalog', 'ssm.secret', 'kms.signing', 'gateway.provision', 'stripe.request', 'sqs.publish',
 ] as const;
 export type Operation = typeof operations[number];
 export interface TelemetryConfig { service: Service; environment: Environment; release: string; metrics?: boolean }
 export function validatedConfig(input: TelemetryConfig) {
-  if (!['access','authorizer','billing'].includes(input.service) || !['production','development','test'].includes(input.environment) ||
+  if (!['access','admin','authorizer','billing'].includes(input.service) || !['production','development','test'].includes(input.environment) ||
       typeof input.release !== 'string' || !/^[A-Za-z0-9_.-]{1,96}$/.test(input.release) ||
       (input.metrics !== undefined && typeof input.metrics !== 'boolean')) throw new Error('invalid_telemetry_config');
   return Object.freeze({ service: input.service, environment: input.environment, release: input.release,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aliasTargetsLoader, expectedAlias, resolveAlias, type AliasSource } from '../../revocation/handler.js';
+import { aliasTargetsLoader, expectedAlias, resolveAlias, type AliasSource } from '../../admin/handler.js';
 
 const region = 'ca-central-1';
 const accountId = '503098479806';

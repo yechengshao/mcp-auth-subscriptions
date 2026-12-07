@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { createTtlCache } from '../contracts/ttl-cache.js';
+import { configFromEnvironment } from '../observability/config.js';
+import { Telemetry } from '../observability/telemetry.js';
 
 /**
- * Operator revocation. Invoked natively (IAM-restricted to operators), never through the public gateway.
+ * Admin service: operator actions. Invoked natively (IAM-restricted to operators), never through the public gateway.
  * It only orchestrates: billing ends the entitlement, then the access service disables the Cognito user.
- * It holds no Cognito or DynamoDB permissions of its own.
+ * It holds no Cognito or DynamoDB permissions of its own, and it never logs the operator's free-text reason.
  * Existing access tokens last until they expire (up to the access token TTL), because access tokens are self-contained JWTs.
  */
 export interface RevocationConfig { environment: string; issuer: string }
@@ -82,20 +84,25 @@ async function invokeAlias(lambda: LambdaClient, aliasArn: string, payload: Reco
 }
 
 let loader: (() => Promise<AliasTargets>) | undefined;
+let telemetry: Telemetry | undefined;
 
 /** Lambda entry point: wires the real AWS clients from configuration in the function environment. */
 export async function handler(request: RevocationRequest) {
   const environment = process.env.MCP_ENVIRONMENT ?? '';
   const region = process.env.AWS_REGION ?? '';
-  const config: RevocationConfig = { environment, issuer: process.env.REVOCATION_ISSUER ?? '' };
+  const config: RevocationConfig = { environment, issuer: process.env.ADMIN_ISSUER ?? '' };
+  telemetry ??= new Telemetry(configFromEnvironment('admin', process.env));
+  const observed = telemetry;
   const lambda = new LambdaClient({ region });
   const ssm = new SSMClient({ region, maxAttempts: 2 });
-  loader ??= aliasTargetsLoader(environment, region, process.env.REVOCATION_ACCOUNT_ID ?? '', {
-    async read(name) { return (await ssm.send(new GetParameterCommand({ Name: name }))).Parameter?.Value; },
+  loader ??= aliasTargetsLoader(environment, region, process.env.ADMIN_ACCOUNT_ID ?? '', {
+    read: name => observed.dependency('ssm.alias', async () => (await ssm.send(new GetParameterCommand({ Name: name }))).Parameter?.Value),
   });
   const loadAliases = loader;
-  return revokeUser(config, request, {
-    revokeEntitlement: async payload => invokeAlias(lambda, (await loadAliases()).billing, payload),
-    disableUser: async payload => invokeAlias(lambda, (await loadAliases()).access, payload),
-  });
+  const result = await observed.observe('admin.revokeUser', { correlationId: request.correlation_id }, () => revokeUser(config, request, {
+    revokeEntitlement: payload => observed.dependency('lambda.invoke_billing', async () => invokeAlias(lambda, (await loadAliases()).billing, payload)),
+    disableUser: payload => observed.dependency('lambda.invoke_access', async () => invokeAlias(lambda, (await loadAliases()).access, payload)),
+  }));
+  observed.log('transition', 'admin.revokeUser', result.outcome === 'revoked' ? 'user_revoked' : 'revocation_refused', { reason: result.outcome });
+  return result;
 }

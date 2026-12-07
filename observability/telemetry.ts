@@ -6,9 +6,9 @@ import { correlationId, xrayHeader, type TraceContext } from './context.js';
 import { correlationIdPattern } from '../contracts/patterns.js';
 
 export type Outcome = 'unexpected_error' | 'server_error' | 'initialized' | 'completed' |
-  'payment_confirmed' | 'entitlement_committed' | 'subscription_revoked' | 'binding_configured' | 'grant_revoked' | 'identity_verified' | 'browser_session_revoked' | 'configuration_excluded' | 'registration_accepted' | 'registration_rejected' | 'stale_checkout_expired';
+  'payment_confirmed' | 'entitlement_committed' | 'subscription_revoked' | 'binding_configured' | 'grant_revoked' | 'identity_verified' | 'browser_session_revoked' | 'configuration_excluded' | 'registration_accepted' | 'registration_rejected' | 'stale_checkout_expired' | 'user_revoked' | 'revocation_refused';
 const outcomes: readonly Outcome[] = ['unexpected_error','server_error','initialized','completed',
-  'payment_confirmed','entitlement_committed','subscription_revoked','binding_configured','grant_revoked','identity_verified','browser_session_revoked','configuration_excluded','registration_accepted','registration_rejected','stale_checkout_expired'];
+  'payment_confirmed','entitlement_committed','subscription_revoked','binding_configured','grant_revoked','identity_verified','browser_session_revoked','configuration_excluded','registration_accepted','registration_rejected','stale_checkout_expired','user_revoked','revocation_refused'];
 export interface Carrier { correlationId?: unknown; parent?: TraceContext; requestId?: unknown; gatewayRequestId?: unknown }
 interface Active { correlationId: string; parent?: TraceContext; startedAt: number; requestId?: string; gatewayRequestId?: string }
 function identifier(value: unknown): string | undefined { return typeof value === 'string' && correlationIdPattern.test(value) ? value : undefined; }

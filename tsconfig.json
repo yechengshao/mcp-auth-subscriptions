@@ -15,7 +15,7 @@
   },
   "include": [
     "billing/**/*.ts",
-    "revocation/**/*.ts",
+    "admin/**/*.ts",
     "scripts/**/*.ts",
     "access/**/*.ts",
     "tests/**/*.ts",

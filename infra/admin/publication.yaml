@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: GitHub OIDC publisher for the admin service ZIP, and the release bucket it writes to. Reuses the account OIDC provider; does not create or mutate it.
+Parameters:
+  GithubOidcProviderArn:
+    Type: String
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:oidc-provider/token\.actions\.githubusercontent\.com$'
+    Description: Reuse the account provider; this template does not create or mutate it.
+  GithubSubjectPrefix:
+    Type: String
+    AllowedPattern: '^repo:[A-Za-z0-9_.-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$'
+    Description: Immutable GitHub subject claim prefix (owner@id/repo@id); no default, so the IDs are supplied at deploy time.
+  AdminGithubEnvironment:
+    Type: String
+    Default: admin-publish
+    AllowedPattern: '^[A-Za-z0-9_-]{1,40}$'
+  ArtifactBucketName:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$'
+    Description: Globally unique bucket name reserved for versioned admin release ZIPs.
+Resources:
+  AdminArtifactBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref 'ArtifactBucketName'
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+        - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+        - ServerSideEncryptionByDefault:
+            SSEAlgorithm: AES256
+  AdminPublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Federated: !Ref 'GithubOidcProviderArn'
+          Action: sts:AssumeRoleWithWebIdentity
+          Condition:
+            StringEquals:
+              token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              token.actions.githubusercontent.com:sub: !Sub '${GithubSubjectPrefix}:environment:${AdminGithubEnvironment}'
+      Policies:
+      - PolicyName: PublishAdminZipOnly
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub '${AdminArtifactBucket.Arn}/admin/*'
+Outputs:
+  AdminArtifactBucketName:
+    Value: !Ref 'AdminArtifactBucket'
+  AdminPublisherRoleArn:
+    Value: !GetAtt 'AdminPublisherRole.Arn'

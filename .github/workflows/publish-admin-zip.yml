@@ -1,9 +1,9 @@
-name: Publish revocation SAM package
+name: Publish admin SAM package
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Immutable release label (for example, revocation-2026-12-07.1)
+        description: Immutable release label (for example, admin-2026-12-07.1)
         required: true
         type: string
 permissions:
@@ -12,7 +12,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: revocation-publish
+    environment: admin-publish
     permissions:
       contents: read
       id-token: write
@@ -28,52 +28,52 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install --disable-pip-version-check aws-sam-cli==1.174.1
-      - run: npm run build:revocation
+      - run: npm run build:admin
       - name: Validate release inputs
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
-          ARTIFACT_BUCKET: ${{ vars.REVOCATION_ARTIFACT_BUCKET }}
+          ARTIFACT_BUCKET: ${{ vars.ADMIN_ARTIFACT_BUCKET }}
           AWS_REGION: ${{ vars.AWS_REGION }}
-          PUBLISH_ROLE_ARN: ${{ secrets.REVOCATION_PUBLISH_ROLE_ARN }}
+          PUBLISH_ROLE_ARN: ${{ secrets.ADMIN_PUBLISH_ROLE_ARN }}
         run: |
           node --input-type=module <<'NODE'
           const values = [process.env.RELEASE_TAG, process.env.ARTIFACT_BUCKET, process.env.AWS_REGION, process.env.PUBLISH_ROLE_ARN];
-          if (values.some(value => !value)) throw new Error('missing_revocation_publication_configuration');
-          if (!/^revocation-[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}$/.test(process.env.RELEASE_TAG)) throw new Error('invalid_release_tag');
+          if (values.some(value => !value)) throw new Error('missing_admin_publication_configuration');
+          if (!/^admin-[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}$/.test(process.env.RELEASE_TAG)) throw new Error('invalid_release_tag');
           if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(process.env.ARTIFACT_BUCKET)) throw new Error('invalid_artifact_bucket');
           if (!/^[a-z0-9-]+$/.test(process.env.AWS_REGION) ||
               !/^arn:aws:iam::[0-9]{12}:role\/[A-Za-z0-9_+=,.@/-]+$/.test(process.env.PUBLISH_ROLE_ARN)) throw new Error('invalid_aws_publication_target');
           NODE
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.REVOCATION_PUBLISH_ROLE_ARN }}
+          role-to-assume: ${{ secrets.ADMIN_PUBLISH_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-      - name: Package and upload the revocation function with SAM
+      - name: Package and upload the admin function with SAM
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
-          ARTIFACT_BUCKET: ${{ vars.REVOCATION_ARTIFACT_BUCKET }}
+          ARTIFACT_BUCKET: ${{ vars.ADMIN_ARTIFACT_BUCKET }}
           AWS_REGION: ${{ vars.AWS_REGION }}
           SOURCE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          PREFIX="access/revocation/${RELEASE_TAG}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          PREFIX="admin/${RELEASE_TAG}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p .artifacts
-          sam package --template-file .aws-sam/build-revocation/template.yaml --s3-bucket "$ARTIFACT_BUCKET" \
-            --s3-prefix "$PREFIX" --region "$AWS_REGION" --output-template-file .artifacts/revocation-packaged.json
+          sam package --template-file .aws-sam/build-admin/template.yaml --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "$PREFIX" --region "$AWS_REGION" --output-template-file .artifacts/admin-packaged.json
           export PREFIX
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFileSync, writeFileSync } from 'node:fs';
           import { load } from 'js-yaml';
-          const packagedText = readFileSync('.artifacts/revocation-packaged.json', 'utf8');
+          const packagedText = readFileSync('.artifacts/admin-packaged.json', 'utf8');
           const packaged = load(packagedText);
           const fn = packaged.Resources.Function;
           const codeUri = fn.Properties.CodeUri;
-          if (!/^s3:\/\/[^/]+\/.+/.test(codeUri)) throw new Error('revocation_package_location_missing');
+          if (!/^s3:\/\/[^/]+\/.+/.test(codeUri)) throw new Error('admin_package_location_missing');
           const [, bucket, key] = codeUri.match(/^s3:\/\/([^/]+)\/(.+)$/);
           const evidence = {
             schema_version: 2,
-            component: 'revocation',
+            component: 'admin',
             runtime: fn.Properties.Runtime,
             architecture: fn.Properties.Architectures[0],
             release_tag: process.env.RELEASE_TAG,
@@ -82,13 +82,13 @@ jobs:
             s3_key: key,
             packaged_template_sha256_base64: createHash('sha256').update(packagedText).digest('base64')
           };
-          if (evidence.runtime !== 'nodejs24.x' || evidence.architecture !== 'arm64') throw new Error('revocation_runtime_mismatch');
-          writeFileSync('.artifacts/revocation-release.json', `${JSON.stringify(evidence, null, 2)}\n`);
+          if (evidence.runtime !== 'nodejs24.x' || evidence.architecture !== 'arm64') throw new Error('admin_runtime_mismatch');
+          writeFileSync('.artifacts/admin-release.json', `${JSON.stringify(evidence, null, 2)}\n`);
           NODE
       - uses: actions/upload-artifact@v4
         with:
-          name: revocation-release-${{ inputs.release_tag }}
+          name: admin-release-${{ inputs.release_tag }}
           path: |
-            .artifacts/revocation-release.json
-            .artifacts/revocation-packaged.json
+            .artifacts/admin-release.json
+            .artifacts/admin-packaged.json
           if-no-files-found: error

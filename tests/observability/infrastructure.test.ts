@@ -30,7 +30,7 @@ function conditions(environment: string, tracing = 'auto', alarms = 'false') {
 test('committed YAML template matches the monitoring resource inventory', () => {
   const resources = Object.values(template.Resources);
   // The gateway access log group is owned by infra/access/gateway.yaml, so it is not declared here.
-  assert.equal(resources.filter(r => r.Type === 'AWS::Logs::LogGroup').length, 4);
+  assert.equal(resources.filter(r => r.Type === 'AWS::Logs::LogGroup').length, 5);
   assert.equal(template.Resources.GatewayLogGroup, undefined);
   assert.equal(resources.filter(r => r.Type === 'AWS::CloudWatch::Alarm').length, 10);
   assert.equal(resources.filter(r => r.Type === 'AWS::CloudWatch::Dashboard').length, 1);

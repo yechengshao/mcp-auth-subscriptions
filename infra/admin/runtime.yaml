@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Operator revocation function. Invoked directly by operators; ends the billing entitlement, then asks the access service to disable the Cognito user. Holds no Cognito or DynamoDB permissions.
+Description: Admin service. Invoked directly by operators; ends the billing entitlement, then asks the access service to disable the Cognito user. Holds no Cognito or DynamoDB permissions.
 Parameters:
   Environment:
     Type: String
@@ -9,12 +9,11 @@ Parameters:
     - test
     - production
     Default: test
-  FunctionName:
-    Type: String
-    AllowedPattern: '[A-Za-z][A-Za-z0-9_-]{0,47}'
   CognitoIssuer:
     Type: String
     AllowedPattern: 'https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
+  TelemetryPolicyArn:
+    Type: String
   ReleaseId:
     Type: String
     AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
@@ -36,9 +35,9 @@ Resources:
             Service: lambda.amazonaws.com
           Action: sts:AssumeRole
       ManagedPolicyArns:
-      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      - !Ref 'TelemetryPolicyArn'
       Policies:
-      - PolicyName: RevocationDependencies
+      - PolicyName: AdminDependencies
         PolicyDocument:
           Version: '2012-10-17'
           Statement:
@@ -61,10 +60,10 @@ Resources:
         Format: cjs
         Minify: false
         EntryPoints:
-        - revocation/handler.ts
+        - admin/handler.ts
     Properties:
       CodeUri: ../..
-      FunctionName: !Ref 'FunctionName'
+      FunctionName: !Sub 'mcp-admin-${Environment}'
       Runtime: nodejs24.x
       Handler: handler.handler
       Role: !GetAtt 'Role.Arn'
@@ -75,10 +74,11 @@ Resources:
       Tracing: !Ref 'TracingMode'
       Environment:
         Variables:
+          MCP_SERVICE: admin
           MCP_ENVIRONMENT: !Ref 'Environment'
           MCP_RELEASE: !Ref 'ReleaseId'
-          REVOCATION_ISSUER: !Ref 'CognitoIssuer'
-          REVOCATION_ACCOUNT_ID: !Ref 'AWS::AccountId'
+          ADMIN_ISSUER: !Ref 'CognitoIssuer'
+          ADMIN_ACCOUNT_ID: !Ref 'AWS::AccountId'
   Version:
     Type: AWS::Lambda::Version
     DeletionPolicy: Retain
@@ -95,17 +95,17 @@ Resources:
   OperatorInvokePolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      Description: Attach to operator roles or users that may run revocations. Grants invoke on the revocation live alias only.
+      Description: Attach to operator roles or users that may run admin operations. Grants invoke on the admin live alias only.
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
         - Effect: Allow
           Action: lambda:InvokeFunction
-          Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${FunctionName}:live'
+          Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:mcp-admin-${Environment}:live'
 Outputs:
-  RevocationAliasArn:
+  AdminAliasArn:
     Value: !Ref 'Alias'
-  RevocationRoleArn:
+  AdminRoleArn:
     Value: !GetAtt 'Role.Arn'
   OperatorInvokePolicyArn:
     Value: !Ref 'OperatorInvokePolicy'

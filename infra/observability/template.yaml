@@ -58,6 +58,9 @@ Parameters:
   AccessFunctionName:
     Type: String
     AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+  AdminFunctionName:
+    Type: String
+    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
   AuthorizerFunctionName:
     Type: String
     AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
@@ -141,6 +144,41 @@ Resources:
           - logs:CreateLogStream
           - logs:PutLogEvents
           Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AccessFunctionName}:log-stream:*'
+        - !If
+          - TracingEnabled
+          - Effect: Allow
+            Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+            Resource: '*'
+          - !Ref 'AWS::NoValue'
+  AdminLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AdminFunctionName}'
+      RetentionInDays: !If
+      - Production
+      - 14
+      - 3
+      Tags:
+      - Key: Project
+        Value: mcp-auth-subscriptions
+      - Key: Environment
+        Value: !Ref 'Environment'
+  AdminTelemetryPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the admin role; no business-data rights
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - logs:CreateLogStream
+          - logs:PutLogEvents
+          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AdminFunctionName}:log-stream:*'
         - !If
           - TracingEnabled
           - Effect: Allow
@@ -590,6 +628,8 @@ Outputs:
     Value: !GetAtt 'AccessLogGroup.Arn'
   AccessTelemetryPolicyArn:
     Value: !Ref 'AccessTelemetryPolicy'
+  AdminTelemetryPolicyArn:
+    Value: !Ref 'AdminTelemetryPolicy'
   AuthorizerLogGroupArn:
     Value: !GetAtt 'AuthorizerLogGroup.Arn'
   AuthorizerTelemetryPolicyArn:
