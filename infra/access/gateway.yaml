@@ -597,7 +597,7 @@ Resources:
         IntegrationHttpMethod: POST
         TimeoutInMillis: 29000
         Uri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ServiceAliasParameter}/invocations'
-  DeploymentGateway202611262:
+  DeploymentGateway202612071:
     Type: AWS::ApiGateway::Deployment
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
@@ -650,7 +650,7 @@ Resources:
     Type: AWS::ApiGateway::Stage
     Properties:
       RestApiId: !Ref 'RestApi'
-      DeploymentId: !Ref 'DeploymentGateway202611262'
+      DeploymentId: !Ref 'DeploymentGateway202612071'
       StageName: !Ref 'StageName'
       TracingEnabled: !Ref 'TracingEnabled'
       AccessLogSetting:
