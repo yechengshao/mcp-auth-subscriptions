@@ -61,7 +61,7 @@ Resources:
       IdentitySource: method.request.header.Authorization
       AuthorizerResultTtlInSeconds: 0
       AuthorizerUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthorizerAliasParameter}/invocations'
-  AuthorizerInvokePermission:
+  AuthorizerAliasInvokePermission:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction

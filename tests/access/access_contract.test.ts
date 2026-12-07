@@ -185,7 +185,7 @@ test('REST gateway: paid MCP and health are the only API-key methods, every rout
   assert.deepEqual(template.Resources.Authorizer.Properties.Type, 'REQUEST');
   assert.equal(template.Resources.Authorizer.Properties.AuthorizerResultTtlInSeconds, 0);
   assert.equal(template.Resources.Authorizer.Properties.IdentitySource, 'method.request.header.Authorization');
-  for (const name of ['AuthorizerInvokePermission', 'ServiceInvokePermission', 'AccessInvokePermission', 'BillingWebhookInvokePermission']) {
+  for (const name of ['AuthorizerAliasInvokePermission', 'ServiceInvokePermission', 'AccessInvokePermission', 'BillingWebhookInvokePermission']) {
     assert.equal(template.Resources[name].Properties.Principal, 'apigateway.amazonaws.com');
     assert.deepEqual(template.Resources[name].Properties.SourceAccount, { Ref: 'AWS::AccountId' });
   }
