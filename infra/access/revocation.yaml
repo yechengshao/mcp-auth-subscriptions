@@ -1,5 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Operator revocation Lambda. Invoked directly by operators; ends the billing entitlement, then disables and signs out the Cognito user. Holds no DynamoDB permissions.
+Transform: AWS::Serverless-2016-10-31
+Description: Operator revocation function. Invoked directly by operators; ends the billing entitlement, then disables and signs out the Cognito user. Holds no DynamoDB permissions.
 Parameters:
   Environment:
     Type: String
@@ -11,12 +12,6 @@ Parameters:
   FunctionName:
     Type: String
     AllowedPattern: '[A-Za-z][A-Za-z0-9_-]{0,47}'
-  ImageUri:
-    Type: AWS::SSM::Parameter::Value<String>
-    Default: /mcp/test/access/image-uri
-    Description: SSM parameter holding the access image URI. The revocation handler ships in the same image.
-  TelemetryPolicyArn:
-    Type: String
   CognitoIssuer:
     Type: String
     AllowedPattern: 'https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
@@ -50,7 +45,7 @@ Resources:
             Service: lambda.amazonaws.com
           Action: sts:AssumeRole
       ManagedPolicyArns:
-      - !Ref 'TelemetryPolicyArn'
+      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       Policies:
       - PolicyName: RevocationDependencies
         PolicyDocument:
@@ -66,22 +61,26 @@ Resources:
             - cognito-idp:AdminUserGlobalSignOut
             Resource: !Ref 'UserPoolArn'
   Function:
-    Type: AWS::Lambda::Function
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2023
+        Format: cjs
+        Minify: false
+        EntryPoints:
+        - revocation/handler.ts
     Properties:
+      CodeUri: ../..
       FunctionName: !Ref 'FunctionName'
-      PackageType: Image
-      Code:
-        ImageUri: !Ref 'ImageUri'
-      ImageConfig:
-        Command:
-        - dist/revocation/handler.handler
+      Runtime: nodejs24.x
+      Handler: handler.handler
       Role: !GetAtt 'Role.Arn'
       Architectures:
       - arm64
       MemorySize: 256
       Timeout: 30
-      TracingConfig:
-        Mode: !Ref 'TracingMode'
+      Tracing: !Ref 'TracingMode'
       Environment:
         Variables:
           MCP_ENVIRONMENT: !Ref 'Environment'

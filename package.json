@@ -18,7 +18,8 @@
     "test:billing": "npm run build && node --test --test-isolation=none dist/tests/billing/*.test.js dist/tests/observability/*.test.js",
     "check:billing": "npm run typecheck && npm run test:billing",
     "prepare:gateway-cutover": "npm run build && node dist/scripts/prepare_gateway_cutover.js",
-    "build:authorizer": "sam build -t infra/access/authorizer.yaml --build-dir .aws-sam/build"
+    "build:authorizer": "sam build -t infra/access/authorizer.yaml --build-dir .aws-sam/build",
+    "build:revocation": "sam build -t infra/access/revocation.yaml --build-dir .aws-sam/build-revocation"
   },
   "dependencies": {
     "@aws-sdk/client-api-gateway": "3.1164.0",
