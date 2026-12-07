@@ -132,9 +132,9 @@ aws cloudformation deploy \
 
 `infra/access/public-urls.yaml` (stack `mcp-access-public-urls-test`) publishes three values:
 
-- `/mcp/<env>/access/issuer-url`: `https://access.tradingview.chat`
-- `/mcp/<env>/access/resource-url`: `https://access.tradingview.chat/mcp`
-- `/mcp/<env>/access/resource-metadata-url`: `https://access.tradingview.chat/.well-known/oauth-protected-resource`
+- `/mcp/<env>/access/issuer-url`: `https://access.chartivex.market`
+- `/mcp/<env>/access/resource-url`: `https://access.chartivex.market/mcp`
+- `/mcp/<env>/access/resource-metadata-url`: `https://access.chartivex.market/.well-known/oauth-protected-resource`
 
 The access runtime refuses to start on an `UNSET` or non-HTTPS value. The gateway reads the
 metadata URL at deploy time and bakes it into the 401 `WWW-Authenticate` header, so a change
@@ -191,7 +191,7 @@ Rules after publication:
 - `cfn-lint` passes on the template (CI runs this on every change).
 - After the gateway deploys, run the read-only access verifier. It sends GET requests only.
   Pass the execute-api stage URL as the base, and the public issuer and resource URLs:
-  `node dist/scripts/verify_access.js https://<rest-api-id>.execute-api.ca-central-1.amazonaws.com/<stage> https://access.tradingview.chat https://access.tradingview.chat/mcp`
+  `node dist/scripts/verify_access.js https://<rest-api-id>.execute-api.ca-central-1.amazonaws.com/<stage> https://access.chartivex.market https://access.chartivex.market/mcp`
   The metadata and login checks use the public issuer host. The checks that need paid
   subscribers or a browser login report `not_run`.
 - Run `npm run verify:billing` locally. It reports the current test counts and which

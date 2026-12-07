@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const template = readFileSync('infra/access/domain.yaml', 'utf8');
 
 test('domain template defaults to the access host and keeps the certificate in this region', () => {
-  assert.match(template, /DomainName:\n\s+Type: String\n\s+Default: access\.tradingview\.chat\n/);
+  assert.match(template, /DomainName:\n\s+Type: String\n\s+Default: access\.chartivex\.market\n/);
   assert.match(template, /Certificate:\n\s+Type: AWS::CertificateManager::Certificate/);
   assert.match(template, /ValidationMethod: DNS/);
   assert.match(template, /RegionalCertificateArn: !Ref Certificate/);

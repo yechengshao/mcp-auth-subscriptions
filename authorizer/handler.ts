@@ -83,7 +83,7 @@ export const authorizerConstants = {
 };
 export const authorizerPublicUrls: Record<string, { issuer: string; resource: string } | undefined> = {
   development: undefined,
-  test: { issuer: 'https://access.tradingview.chat', resource: 'https://access.tradingview.chat/mcp' },
+  test: { issuer: 'https://access.chartivex.market', resource: 'https://access.chartivex.market/mcp' },
   production: undefined,
 };
 export function authorizerSettings(environment: string | undefined): { config: AuthorizerConfig; jwksUri: string } {

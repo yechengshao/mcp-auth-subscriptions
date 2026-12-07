@@ -23,7 +23,7 @@ Provide the public, HTTPS pages that the Claude connector directory and the Chat
 - **FR-004:** The privacy policy states what tool responses contain. It must match the live tool responses, verified before publication.
 - **FR-005:** The terms state the operator, the subscription and refund rules, the no-advice notice, the third-party data terms, acceptable use, limits of liability, and the governing law.
 - **FR-006:** The home and terms pages state that the service is independent and not affiliated with TradingView, Anthropic or OpenAI.
-- **FR-007:** The support page gives setup steps for Claude and ChatGPT, with the server address `https://access.tradingview.chat/mcp`, plus common problems and a support contact. Menu paths are checked against the current client releases before publication.
+- **FR-007:** The support page gives setup steps for Claude and ChatGPT, with the server address `https://access.chartivex.market/mcp`, plus common problems and a support contact. Menu paths are checked against the current client releases before publication.
 - **FR-008:** No placeholder text remains. Every bracketed `[ ]` value is replaced or removed before publication.
 - **FR-009:** Pages render in light and dark modes and at phone width without horizontal scrolling.
 - **FR-010:** The public domain is `chartivex.market`, owned by the operator. Using `tradingview.chat` as the brand domain is not allowed.

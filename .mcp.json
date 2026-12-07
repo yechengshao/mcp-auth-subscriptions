@@ -2,7 +2,7 @@
   "mcpServers": {
     "tradingview-access": {
       "type": "http",
-      "url": "https://access.tradingview.chat/mcp"
+      "url": "https://access.chartivex.market/mcp"
     }
   }
 }
