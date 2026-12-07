@@ -57,6 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           PREFIX="access/authorizer/${RELEASE_TAG}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p .artifacts
           sam package --template-file .aws-sam/build/template.yaml --s3-bucket "$ARTIFACT_BUCKET" \
             --s3-prefix "$PREFIX" --region "$AWS_REGION" --output-template-file .artifacts/authorizer-packaged.json
           export PREFIX
