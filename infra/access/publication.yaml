@@ -17,6 +17,10 @@ Parameters:
     Type: String
     Default: authorizer-publish
     AllowedPattern: ^[A-Za-z0-9_-]{1,40}$
+  RevocationGithubEnvironment:
+    Type: String
+    Default: revocation-publish
+    AllowedPattern: ^[A-Za-z0-9_-]{1,40}$
   AccessRepositoryName:
     Type: String
     Default: mcp-access
@@ -126,6 +130,29 @@ Resources:
           - Effect: Allow
             Action: ssm:PutParameter
             Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/authorizer/artifact-*'
+  RevocationPublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Federated: !Ref 'GithubOidcProviderArn'
+          Action: sts:AssumeRoleWithWebIdentity
+          Condition:
+            StringEquals:
+              token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              token.actions.githubusercontent.com:sub: !Sub '${GithubSubjectPrefix}:environment:${RevocationGithubEnvironment}'
+      Policies:
+      - PolicyName: PublishRevocationZipOnly
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub '${AuthorizerArtifactBucket.Arn}/access/revocation/*'
   AccessImageUriParameter:
     Type: AWS::SSM::Parameter
     Properties:
@@ -145,3 +172,5 @@ Outputs:
     Value: !Ref 'AuthorizerArtifactBucket'
   AuthorizerPublisherRoleArn:
     Value: !GetAtt 'AuthorizerPublisherRole.Arn'
+  RevocationPublisherRoleArn:
+    Value: !GetAtt 'RevocationPublisherRole.Arn'
