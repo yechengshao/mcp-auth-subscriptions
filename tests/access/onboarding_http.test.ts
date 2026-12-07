@@ -156,7 +156,7 @@ test('resume requires CSRF before it emits a redirect to the original OAuth call
   assert.equal(accepted.location, 'https://chatgpt.example.invalid/callback?code=code_fixture&state=state_fixture');
 });
 
-test('an eligible user sees a 5 second countdown page that resumes the OAuth flow and keeps plan and sign-out actions', async () => {
+test('an eligible user sees a signed-in page whose button counts down 5 seconds, then resumes the OAuth flow', async () => {
   const response: { status: number; headers: Record<string, string>; body?: string } = { status: 0, headers: {} };
   const res = {
     status(code: number) { response.status = code; return this; },
@@ -177,6 +177,8 @@ test('an eligible user sees a 5 second countdown page that resumes the OAuth flo
   assert.match(response.body!, /href="https:\/\/access\.example\.invalid\/billing"/);
   assert.match(response.body!, /action="https:\/\/access\.example\.invalid\/logout"/);
   assert.match(response.body!, /let left=5/);
+  assert.match(response.body!, /Continue to your AI client \(5\)/);
+  assert.doesNotMatch(response.body!, /pointerdown/);
   assert.match(response.headers['content-security-policy']!, /script-src 'nonce-/);
   assert.match(response.headers['content-security-policy']!, /form-action 'self' https:\/\/checkout\.stripe\.com https:\/\/claude\.ai https:\/\/chatgpt\.com claude: https:\/\/login\.example\.invalid;/);
 });
