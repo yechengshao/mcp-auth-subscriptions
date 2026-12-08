@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Admin service. Invoked directly by operators; ends the billing entitlement, then asks the access service to disable the Cognito user. Holds no Cognito or DynamoDB permissions.
+Description: Admin service. Invoked directly by operators; ends the billing entitlement, then asks the access service to sign the Cognito user out. The user stays enabled. Holds no Cognito or DynamoDB permissions.
 Parameters:
   Environment:
     Type: String
