@@ -34,6 +34,7 @@ Parameters:
     - 'true'
     - 'false'
     Default: 'false'
+    Description: Nonproduction X-Ray opt-in on the REST stage. Production always traces (TracingActive).
   Environment:
     Type: String
     AllowedValues:
@@ -41,6 +42,14 @@ Parameters:
     - test
     - production
     Default: test
+Conditions:
+  TracingActive: !Or
+  - !Equals
+    - !Ref 'TracingEnabled'
+    - 'true'
+  - !Equals
+    - !Ref 'Environment'
+    - production
 Resources:
   RestApi:
     Type: AWS::ApiGateway::RestApi
@@ -665,7 +674,7 @@ Resources:
       RestApiId: !Ref 'RestApi'
       DeploymentId: !Ref 'DeploymentGateway202612073'
       StageName: !Ref 'StageName'
-      TracingEnabled: !Ref 'TracingEnabled'
+      TracingEnabled: !If ['TracingActive', true, false]
       AccessLogSetting:
         DestinationArn: !GetAtt 'AccessLogGroup.Arn'
         Format: '{"requestId":"$context.requestId","path":"$context.path","status":"$context.status","integrationStatus":"$context.integrationStatus","errorType":"$context.error.responseType","latencyMs":"$context.responseLatency"}'

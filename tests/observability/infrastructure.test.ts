@@ -55,16 +55,10 @@ test('economical profiles retain finite logs and disable nonproduction tracing b
   assert.equal(rule.FixedRate, .01); assert.equal(rule.ReservoirSize, 0);
   assert.ok(JSON.stringify(rule.ResourceARN).includes('${RestApiId}/stages/${StageName}'));
 });
-test('function telemetry policies are scoped to own logs with conditional export-only X-Ray rights', () => {
-  for (const name of ['Access','Authorizer','Billing']) {
-    const policy = template.Resources[`${name}TelemetryPolicy`]!.Properties.PolicyDocument as { Statement: Array<Record<string, unknown>> };
-    assert.deepEqual(policy.Statement[0]!.Action, ['logs:CreateLogStream','logs:PutLogEvents']);
-    assert.ok(JSON.stringify(policy.Statement[0]!.Resource).includes(`\${${name}FunctionName}`));
-    const conditional = policy.Statement[1]!['Fn::If'] as unknown[];
-    assert.equal(conditional[0], 'TracingEnabled');
-    assert.deepEqual(conditional[1], { Effect: 'Allow', Action: ['xray:PutTraceSegments','xray:PutTelemetryRecords'], Resource: '*' });
-    assert.ok(!JSON.stringify(policy).includes('dynamodb:')); assert.ok(!JSON.stringify(policy).includes('lambda:InvokeFunction'));
-  }
+test('observability creates no function telemetry policies; each runtime template owns its own, and only the gateway policy remains here', () => {
+  for (const name of ['AccessTelemetryPolicy', 'AuthorizerTelemetryPolicy', 'BillingTelemetryPolicy']) assert.equal(template.Resources[name], undefined, name);
+  for (const output of ['AccessTelemetryPolicyArn', 'AuthorizerTelemetryPolicyArn', 'BillingTelemetryPolicyArn', 'LambdaTracingMode']) assert.equal(template.Outputs[output], undefined, output);
+  assert.equal(template.Resources.GatewayTelemetryPolicy?.Type, 'AWS::IAM::ManagedPolicy');
 });
 test('gateway fragment disables body tracing and detailed metrics without owning the stage/account', () => {
   const format = template.Outputs.GatewayAccessFormat!.Value as string;

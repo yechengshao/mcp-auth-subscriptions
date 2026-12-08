@@ -2,7 +2,7 @@
 
 **Created/updated**: 2026-11-07 · **Branch**: `main` · **Status**: Local implementation in progress; no AWS resources deployed.
 
-**Length exception**: Retain the existing security, migration and workflow acceptance requirements together to preserve their IDs and testable failure behavior.
+**Length exception**: This spec exceeds the 800-word limit (1,434 words before this note). Retain the existing security, migration and workflow acceptance requirements together to preserve their IDs and testable failure behavior. Splitting the spec is a planning decision for the owner and is not made here.
 
 ## Scope and confirmed decisions
 

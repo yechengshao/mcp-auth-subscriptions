@@ -15,15 +15,21 @@ Parameters:
   ReleaseId:
     Type: String
     AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
-  TelemetryPolicyArn:
-    Type: String
-    Description: Exact authorizer telemetry-policy output; grants own finite logs and configured native X-Ray export only.
   TracingMode:
     Type: String
+    Description: Nonproduction tracing opt-in. Production always traces (TracingActive).
     AllowedValues:
     - Active
     - PassThrough
     Default: PassThrough
+Conditions:
+  TracingActive: !Or
+  - !Equals
+    - !Ref 'TracingMode'
+    - Active
+  - !Equals
+    - !Ref 'Environment'
+    - production
 Resources:
   Role:
     Type: AWS::IAM::Role
@@ -36,7 +42,27 @@ Resources:
             Service: lambda.amazonaws.com
           Action: sts:AssumeRole
       ManagedPolicyArns:
-      - !Ref 'TelemetryPolicyArn'
+      - !Ref 'AuthorizerTelemetryPolicy'
+  AuthorizerTelemetryPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the authorizer role; own function logs and native X-Ray export only
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - logs:CreateLogStream
+          - logs:PutLogEvents
+          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}:log-stream:*'
+        - !If
+          - TracingActive
+          - Effect: Allow
+            Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+            Resource: '*'
+          - !Ref 'AWS::NoValue'
   Function:
     Type: AWS::Serverless::Function
     Metadata:
@@ -57,7 +83,7 @@ Resources:
       - arm64
       MemorySize: 256
       Timeout: 5
-      Tracing: !Ref 'TracingMode'
+      Tracing: !If ['TracingActive', 'Active', 'PassThrough']
       AutoPublishAlias: live
       Environment:
         Variables:

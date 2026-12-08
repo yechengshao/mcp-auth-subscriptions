@@ -24,9 +24,9 @@ test('authorizer publishes its live alias through SAM and keeps the consumer par
   assert.deepEqual(template.Outputs.AuthorizerAliasArn.Value, { Ref: 'FunctionAliaslive' });
 });
 
-test('authorizer keeps its telemetry-only role, environment and tracing mode', () => {
-  assert.deepEqual(template.Resources.Role.Properties.ManagedPolicyArns, [{ Ref: 'TelemetryPolicyArn' }]);
-  assert.deepEqual(fn.Properties.Tracing, { Ref: 'TracingMode' });
+test('authorizer keeps its telemetry-only role, environment and derived tracing', () => {
+  assert.deepEqual(template.Resources.Role.Properties.ManagedPolicyArns, [{ Ref: 'AuthorizerTelemetryPolicy' }]);
+  assert.deepEqual(fn.Properties.Tracing, { 'Fn::If': ['TracingActive', 'Active', 'PassThrough'] });
   assert.deepEqual(Object.keys(fn.Properties.Environment.Variables), ['MCP_SERVICE', 'MCP_ENVIRONMENT', 'MCP_RELEASE']);
 });
 

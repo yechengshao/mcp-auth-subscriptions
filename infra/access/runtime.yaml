@@ -29,8 +29,6 @@ Parameters:
   EntitlementTableArn:
     Type: String
     AllowedPattern: arn:aws:dynamodb:[a-z0-9-]+:[0-9]{12}:table/[A-Za-z0-9_.-]+
-  TelemetryPolicyArn:
-    Type: String
   SigningKeyArn:
     Type: String
     AllowedPattern: arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
@@ -48,6 +46,15 @@ Parameters:
     - Active
     - PassThrough
     Default: PassThrough
+    Description: Nonproduction tracing opt-in. Production always traces (TracingActive).
+Conditions:
+  TracingActive: !Or
+  - !Equals
+    - !Ref 'TracingMode'
+    - Active
+  - !Equals
+    - !Ref 'Environment'
+    - production
 Resources:
   Role:
     Type: AWS::IAM::Role
@@ -60,7 +67,7 @@ Resources:
             Service: lambda.amazonaws.com
           Action: sts:AssumeRole
       ManagedPolicyArns:
-      - !Ref 'TelemetryPolicyArn'
+      - !Ref 'AccessTelemetryPolicy'
       Policies:
       - PolicyName: AccessDependencies
         PolicyDocument:
@@ -126,6 +133,26 @@ Resources:
           - Effect: Allow
             Action: apigateway:DELETE
             Resource: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/usageplans/*/keys/*'
+  AccessTelemetryPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the access role; own function logs and native X-Ray export only
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - logs:CreateLogStream
+          - logs:PutLogEvents
+          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}:log-stream:*'
+        - !If
+          - TracingActive
+          - Effect: Allow
+            Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+            Resource: '*'
+          - !Ref 'AWS::NoValue'
   Function:
     Type: AWS::Lambda::Function
     Properties:
@@ -139,7 +166,7 @@ Resources:
       MemorySize: 512
       Timeout: 30
       TracingConfig:
-        Mode: !Ref 'TracingMode'
+        Mode: !If ['TracingActive', 'Active', 'PassThrough']
       Environment:
         Variables:
           MCP_SERVICE: access

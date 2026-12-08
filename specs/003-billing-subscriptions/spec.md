@@ -2,7 +2,7 @@
 
 **Created/updated**: 2026-11-07 · **Branch**: `main` · **Status**: Planned; technical plan/tasks drafted, implementation pending.
 
-**Length exception**: Retain the existing payment-integrity, ownership and recovery requirements together to preserve their IDs and testable failure behavior.
+**Length exception**: This spec exceeds the 800-word limit (1,275 words before this note). Retain the existing payment-integrity, ownership and recovery requirements together to preserve their IDs and testable failure behavior. Splitting the spec is a planning decision for the owner and is not made here.
 
 ## Scope and confirmed decisions
 

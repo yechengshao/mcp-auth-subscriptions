@@ -97,17 +97,19 @@ sam package --template-file .aws-sam/build/template.yaml \
   --output-template-file /tmp/authorizer-packaged.json
 sam deploy --template-file /tmp/authorizer-packaged.json --stack-name 'mcp-authorizer-test' \
   --capabilities CAPABILITY_IAM --parameter-overrides \
-  Environment=test FunctionName='REPLACE_WITH_FUNCTION_NAME' ReleaseId='REPLACE_WITH_RELEASE_ID' \
-  TelemetryPolicyArn='REPLACE_WITH_AUTHORIZER_TELEMETRY_POLICY_ARN' TracingMode=PassThrough
+  Environment=test FunctionName='REPLACE_WITH_FUNCTION_NAME' ReleaseId='REPLACE_WITH_RELEASE_ID'
 ```
 
-Provide FunctionName, Environment, ReleaseId and the **authorizer** TelemetryPolicyArn from
-the shared observability stack. `ReleaseId` sets `MCP_RELEASE`; use a new value for each
+Provide FunctionName, Environment and ReleaseId. The template creates its own telemetry policy,
+scoped to the `/aws/lambda/<FunctionName>` log streams, and reads no observability output. The
+observability stack creates that log group, so a new environment deploys observability first. When
+updating an environment that still holds the older policies, deploy this stack first so it detaches
+them; observability can then remove them. `ReleaseId` sets `MCP_RELEASE`; use a new value for each
 release. SAM publishes a new Lambda version when the bundled code changes and moves the
 `live` alias to it. The template takes no artifact location or hash inputs. The deployment
 identity needs write access to the release prefix for `sam package` and the permissions
-`sam deploy` requires; the Lambda execution role needs no artifact access. The function and
-log-group names and TracingMode must match the telemetry stack. Do not substitute a
+`sam deploy` requires; the Lambda execution role needs no artifact access. The function name must match the log group observability creates. `TracingMode` is an optional
+nonproduction opt-in (default PassThrough); production always traces. Do not substitute a
 storage/signing/billing policy. No Function URL exists.
 
 The authorizer's route list is code (`authorizer/handler.ts`): `POST mcp` and

@@ -25,8 +25,6 @@ Parameters:
     Type: String
   StreamReadPolicyArn:
     Type: String
-  TelemetryPolicyArn:
-    Type: String
   StripeKeyParameterArn:
     Type: String
   WebhookSecretParameterArn:
@@ -59,6 +57,7 @@ Parameters:
     - Active
     - PassThrough
     Default: PassThrough
+    Description: Nonproduction tracing opt-in. Production always traces (TracingActive).
   SecretKmsKeyArn:
     Type: String
     Default: ''
@@ -84,6 +83,13 @@ Conditions:
   - !Equals
     - !Ref 'SecretKmsKeyArn'
     - ''
+  TracingActive: !Or
+  - !Equals
+    - !Ref 'TracingMode'
+    - Active
+  - !Equals
+    - !Ref 'Environment'
+    - production
 Resources:
   Role:
     Type: AWS::IAM::Role
@@ -97,7 +103,7 @@ Resources:
           Action: sts:AssumeRole
       ManagedPolicyArns:
       - !Ref 'StoragePolicyArn'
-      - !Ref 'TelemetryPolicyArn'
+      - !Ref 'BillingTelemetryPolicy'
       Policies:
       - PolicyName: BillingDependencies
         PolicyDocument:
@@ -129,6 +135,26 @@ Resources:
                 StringEquals:
                   kms:ViaService: !Sub 'ssm.${AWS::Region}.amazonaws.com'
             - !Ref 'AWS::NoValue'
+  BillingTelemetryPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the billing role; own function logs and native X-Ray export only
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - logs:CreateLogStream
+          - logs:PutLogEvents
+          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${FunctionName}:log-stream:*'
+        - !If
+          - TracingActive
+          - Effect: Allow
+            Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+            Resource: '*'
+          - !Ref 'AWS::NoValue'
   DeadLetterQueue:
     Type: AWS::SQS::Queue
     DeletionPolicy: Retain
@@ -166,7 +192,7 @@ Resources:
       Timeout: 30
       MemorySize: 512
       TracingConfig:
-        Mode: !Ref 'TracingMode'
+        Mode: !If ['TracingActive', 'Active', 'PassThrough']
       Environment:
         Variables:
           MCP_SERVICE: billing

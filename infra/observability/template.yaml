@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Prepared access/billing monitoring; attach outputs in component-owned runtime/stage stacks
+Description: 'Prepared access/billing monitoring: finite log groups, gateway telemetry, alarms and dashboard. Each runtime template creates its own function telemetry policy.'
 Parameters:
   Environment:
     Type: String
@@ -129,26 +129,6 @@ Resources:
         Value: mcp-auth-subscriptions
       - Key: Environment
         Value: !Ref 'Environment'
-  AccessTelemetryPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: Attach to the existing access role; no business-data rights
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Effect: Allow
-          Action:
-          - logs:CreateLogStream
-          - logs:PutLogEvents
-          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AccessFunctionName}:log-stream:*'
-        - !If
-          - TracingEnabled
-          - Effect: Allow
-            Action:
-            - xray:PutTraceSegments
-            - xray:PutTelemetryRecords
-            Resource: '*'
-          - !Ref 'AWS::NoValue'
   AuthorizerLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
@@ -164,26 +144,6 @@ Resources:
         Value: mcp-auth-subscriptions
       - Key: Environment
         Value: !Ref 'Environment'
-  AuthorizerTelemetryPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: Attach to the existing authorizer role; no business-data rights
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Effect: Allow
-          Action:
-          - logs:CreateLogStream
-          - logs:PutLogEvents
-          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AuthorizerFunctionName}:log-stream:*'
-        - !If
-          - TracingEnabled
-          - Effect: Allow
-            Action:
-            - xray:PutTraceSegments
-            - xray:PutTelemetryRecords
-            Resource: '*'
-          - !Ref 'AWS::NoValue'
   BillingLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
@@ -199,26 +159,6 @@ Resources:
         Value: mcp-auth-subscriptions
       - Key: Environment
         Value: !Ref 'Environment'
-  BillingTelemetryPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: Attach to the existing billing role; no business-data rights
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Effect: Allow
-          Action:
-          - logs:CreateLogStream
-          - logs:PutLogEvents
-          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${BillingFunctionName}:log-stream:*'
-        - !If
-          - TracingEnabled
-          - Effect: Allow
-            Action:
-            - xray:PutTraceSegments
-            - xray:PutTelemetryRecords
-            Resource: '*'
-          - !Ref 'AWS::NoValue'
   GatewayTelemetryPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
@@ -588,24 +528,13 @@ Resources:
 Outputs:
   AccessLogGroupArn:
     Value: !GetAtt 'AccessLogGroup.Arn'
-  AccessTelemetryPolicyArn:
-    Value: !Ref 'AccessTelemetryPolicy'
   AuthorizerLogGroupArn:
     Value: !GetAtt 'AuthorizerLogGroup.Arn'
-  AuthorizerTelemetryPolicyArn:
-    Value: !Ref 'AuthorizerTelemetryPolicy'
   BillingLogGroupArn:
     Value: !GetAtt 'BillingLogGroup.Arn'
-  BillingTelemetryPolicyArn:
-    Value: !Ref 'BillingTelemetryPolicy'
   GatewayTelemetryPolicyArn:
     Value: !Ref 'GatewayTelemetryPolicy'
   GatewayExecutionLogGroupArn:
     Value: !GetAtt 'GatewayExecutionLogGroup.Arn'
-  LambdaTracingMode:
-    Value: !If
-    - TracingEnabled
-    - Active
-    - PassThrough
   GatewayAccessFormat:
     Value: '{"request_id":"$context.requestId","extended_request_id":"$context.extendedRequestId","operation":"$context.httpMethod $context.resourcePath","status":"$context.status","latency_ms":"$context.responseLatency","integration_latency_ms":"$context.integrationLatency"}'

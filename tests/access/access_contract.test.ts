@@ -40,10 +40,10 @@ test('Cognito create-mode template retains a self-registering public code-flow c
 });
 test('prepared authorizer function has only the telemetry role and no public or service invoke surface', () => {
   const template = loadTemplate('infra/access/authorizer.yaml');
-  // Source resources: role, SAM function (SAM adds its version and live alias at transform time) and the published alias parameter (publish-only, no grant).
-  assert.equal(Object.keys(template.Resources).length, 3);
+  // Source resources: role, its own telemetry policy, SAM function (SAM adds its version and live alias at transform time) and the published alias parameter (publish-only, no grant).
+  assert.equal(Object.keys(template.Resources).length, 4);
   assert.equal(template.Resources.AliasParameter.Type, 'AWS::SSM::Parameter');
-  assert.deepEqual(template.Resources.Role.Properties.ManagedPolicyArns, [{ Ref: 'TelemetryPolicyArn' }]);
+  assert.deepEqual(template.Resources.Role.Properties.ManagedPolicyArns, [{ Ref: 'AuthorizerTelemetryPolicy' }]);
   assert.deepEqual(template.Resources.Function.Properties.Architectures, ['arm64']);
   const variables = Object.keys(template.Resources.Function.Properties.Environment.Variables);
   assert.deepEqual(variables, ['MCP_SERVICE','MCP_ENVIRONMENT','MCP_RELEASE']);
@@ -56,7 +56,7 @@ test('prepared authorizer function has only the telemetry role and no public or 
 test('access HTTP runtime is digest-pinned, traced, and constrained to its three dependencies', () => {
   const template = loadTemplate('infra/access/runtime.yaml');
   const role = template.Resources.Role.Properties;
-  assert.deepEqual(role.ManagedPolicyArns, [{ Ref: 'TelemetryPolicyArn' }]);
+  assert.deepEqual(role.ManagedPolicyArns, [{ Ref: 'AccessTelemetryPolicy' }]);
   const statements = role.Policies[0].PolicyDocument.Statement.filter((value: Record<string, unknown>) => value.Effect === 'Allow');
   const state = statements.find((value: Record<string, unknown>) => JSON.stringify(value.Resource) === JSON.stringify({ Ref: 'StateTableArn' }));
   const entitlement = statements.find((value: Record<string, unknown>) => JSON.stringify(value.Resource) === JSON.stringify({ Ref: 'EntitlementTableArn' }));
@@ -78,7 +78,7 @@ test('access HTTP runtime is digest-pinned, traced, and constrained to its three
   assert.equal(functionProperties.PackageType, 'Image');
   assert.deepEqual(functionProperties.Architectures, ['arm64']);
   assert.equal(functionProperties.Timeout, 30);
-  assert.equal(functionProperties.TracingConfig.Mode.Ref, 'TracingMode');
+  assert.deepEqual(functionProperties.TracingConfig.Mode, { 'Fn::If': ['TracingActive', 'Active', 'PassThrough'] });
   assert.equal(functionProperties.Code.ImageUri.Ref, 'ImageUri');
   assert.equal(template.Resources.Alias.Properties.Name, 'live');
   assert.equal(JSON.stringify(template).includes('AWS::ApiGateway::RestApi'), false);

@@ -96,11 +96,13 @@ than a blind new POST.
 ## 4. Prepare monitoring before the runtime
 
 Use `infra/observability/template.yaml` and its README to create the finite log
-groups, scoped write policies and economical alarms/dashboard. Its configured
-BillingFunctionName must match FunctionName here. Queue and Pipe names are FunctionName + `-reconcile`; the DLQ name is FunctionName + `-reconcile-dlq`, so monitoring can be configured before the runtime without circular stack imports. Supply its
-BillingTelemetryPolicyArn output as TelemetryPolicyArn, and its LambdaTracingMode
-output as TracingMode. Defaults leave nonproduction X-Ray off; to enable tracing,
-set both stacks consistently and validate native sampling in AWS. No
+groups, gateway telemetry and economical alarms/dashboard. The billing runtime creates its own
+telemetry policy. Its configured
+BillingFunctionName must match FunctionName here. Queue and Pipe names are FunctionName + `-reconcile`; the DLQ name is FunctionName + `-reconcile-dlq`, so monitoring can be configured before the runtime without circular stack imports. Deploy it before the runtime on a new environment so the log group exists before the first
+invoke. The runtime reads no output from this stack. When updating an environment that still holds
+the older per-function policies, deploy the runtime first so it detaches them, then deploy this
+stack. Production always traces; `TracingMode` is an optional nonproduction opt-in (default
+PassThrough), and native sampling is validated in AWS. No
 OpenTelemetry/X-Ray SDK, exporter, collector or monitoring function is required.
 
 The runtime emits sanitized JSON failure logs and critical entitlement commits,
