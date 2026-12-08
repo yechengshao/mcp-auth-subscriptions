@@ -48,6 +48,17 @@ test('access storage and signing publish their table name and signing key ARN un
   assert.ok(storage.includes('Environment:\n    Type: String'));
 });
 
+test('the user pool ARN is published by the auth stack and read by the access runtime from SSM, not passed as a deploy input', () => {
+  const auth = load('infra/access/auth.yaml');
+  assert.equal(auth.Resources.UserPoolArnParameter.Type, 'AWS::SSM::Parameter');
+  const publish = auth.Resources.UserPoolArnParameter.Properties;
+  assert.deepEqual(publish.Name, { 'Fn::Sub': '/mcp/${Environment}/access/user-pool-arn' });
+  assert.deepEqual(publish.Value, { 'Fn::GetAtt': ['UserPool', 'Arn'] });
+  const runtime = load('infra/access/runtime.yaml');
+  assert.equal(runtime.Parameters.UserPoolArn.Type, 'AWS::SSM::Parameter::Value<String>');
+  assert.equal(runtime.Parameters.UserPoolArn.Default, '/mcp/test/access/user-pool-arn');
+});
+
 test('access runtime and authorizer set no reserved concurrency until the account quota allows it', () => {
   const runtime = load('infra/access/runtime.yaml');
   const authorizer = load('infra/access/authorizer.yaml');

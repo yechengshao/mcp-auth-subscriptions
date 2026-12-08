@@ -41,6 +41,7 @@ Published parameters (`<env>` is `test` for now):
 
 | `/mcp/<env>/access/state-table-name` | `infra/access/storage.yaml` | Live (`mcp-access-storage`) |
 | `/mcp/<env>/access/signing-key-arn` | `infra/access/signing.yaml` | Live (`mcp-access-signing`) |
+| `/mcp/<env>/access/user-pool-arn` | `infra/access/auth.yaml` | Not yet deployed; deploy `mcp-access-auth` before `mcp-access-runtime-test` |
 | `/mcp/<env>/alarms/topic-arn` | `infra/observability/alarm-topic.yaml` | Live (`mcp-alarms-test`) |
 
 Not yet published: alarm topic and observability policy ARNs.
@@ -85,7 +86,7 @@ only needs to exist before the stacks that read its values. Record every output.
 
 | Order | Stack and template | Purpose | Publishes to SSM (`/mcp/<env>/...`) |
 |---|---|---|---|
-| 1 | `mcp-access-auth`, `infra/access/auth.yaml` | Cognito pool, PKCE client, Google IdP | `access/cognito-issuer`, `cognito-client-id`, `cognito-domain`, `cognito-callback-uri` |
+| 1 | `mcp-access-auth`, `infra/access/auth.yaml` | Cognito pool, PKCE client, Google IdP | `access/cognito-issuer`, `cognito-client-id`, `cognito-domain`, `cognito-callback-uri`, `user-pool-arn` |
 | 2 | `mcp-access-signing`, `infra/access/signing.yaml` | KMS RS256 signing key | `access/signing-key-arn` |
 | 3 | `mcp-access-storage` (`infra/access/storage.yaml`) and `mcp-billing-storage` (`infra/billing/storage.yaml`) | Access and billing tables, stream | `access/state-table-name` and billing table names |
 | 4 | `mcp-observability-test` (`infra/observability/template.yaml`), after step 11 | Log groups, X-Ray sampling rule, alarms and dashboard | Nothing; reads the names steps 3, 7, 9, 10 and 11 publish |

@@ -16,9 +16,9 @@ Parameters:
     Default: /mcp/test/access/image-uri
     Description: SSM parameter holding the tested access image URI (published by the publish workflow).
   UserPoolArn:
-    Type: String
-    AllowedPattern: 'arn:aws:cognito-idp:[a-z0-9-]+:[0-9]{12}:userpool/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
-    Description: Cognito user pool this service administers (disable and sign-out for the native disableUser operation).
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/user-pool-arn
+    Description: SSM parameter holding the Cognito user pool ARN (published by the access auth stack). Used for the native disableUser operation.
   StateTableName:
     Type: String
   StateTableArn:

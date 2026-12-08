@@ -115,6 +115,14 @@ Resources:
       Tier: Standard
       Value: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}'
       Description: Cognito user pool issuer read by the access runtime.
+  UserPoolArnParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/access/user-pool-arn'
+      Type: String
+      Tier: Standard
+      Value: !GetAtt UserPool.Arn
+      Description: Cognito user pool ARN read by the access runtime for the native disableUser operation.
   CognitoClientIdParameter:
     Type: AWS::SSM::Parameter
     Properties:
