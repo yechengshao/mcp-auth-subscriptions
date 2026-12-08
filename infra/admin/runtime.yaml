@@ -12,8 +12,6 @@ Parameters:
   CognitoIssuer:
     Type: String
     AllowedPattern: 'https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
-  TelemetryPolicyArn:
-    Type: String
   ReleaseId:
     Type: String
     AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
@@ -23,6 +21,13 @@ Parameters:
     - Active
     - PassThrough
     Default: PassThrough
+Conditions:
+  Production: !Equals
+  - !Ref 'Environment'
+  - production
+  TracingActive: !Equals
+  - !Ref 'TracingMode'
+  - Active
 Resources:
   Role:
     Type: AWS::IAM::Role
@@ -35,7 +40,7 @@ Resources:
             Service: lambda.amazonaws.com
           Action: sts:AssumeRole
       ManagedPolicyArns:
-      - !Ref 'TelemetryPolicyArn'
+      - !Ref 'AdminTelemetryPolicy'
       Policies:
       - PolicyName: AdminDependencies
         PolicyDocument:
@@ -51,8 +56,44 @@ Resources:
             Resource:
             - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/billing/alias-arn'
             - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/alias-arn'
+  AdminLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/mcp-admin-${Environment}'
+      RetentionInDays: !If
+      - Production
+      - 14
+      - 3
+      Tags:
+      - Key: Project
+        Value: mcp-auth-subscriptions
+      - Key: Environment
+        Value: !Ref 'Environment'
+  AdminTelemetryPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Attach to the admin role; own log group and export-only X-Ray rights, no business-data rights
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - logs:CreateLogStream
+          - logs:PutLogEvents
+          Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mcp-admin-${Environment}:log-stream:*'
+        - !If
+          - TracingActive
+          - Effect: Allow
+            Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+            Resource: '*'
+          - !Ref 'AWS::NoValue'
   Function:
     Type: AWS::Serverless::Function
+    DependsOn: AdminLogGroup
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
