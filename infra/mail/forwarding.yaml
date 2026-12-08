@@ -1,0 +1,419 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Inbound mail for the brand domain in ca-central-1. Amazon SES receives mail for the listed mailboxes, stores the raw message in a private bucket for a short retention period, and a small Lambda forwards each message to one verified address. Creates the DKIM, MX and SPF records in the public zone. Works in the SES sandbox because it only sends to the verified forwarding address.
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues:
+    - development
+    - test
+    - production
+    Default: production
+  ReleaseId:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
+  TracingMode:
+    Type: String
+    AllowedValues:
+    - Active
+    - PassThrough
+    Default: PassThrough
+    Description: Nonproduction tracing opt-in. Production always traces (TracingActive).
+  MailDomainName:
+    Type: String
+    Default: chartivex.market
+    AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
+  HostedZoneId:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/dns/public-zone-id
+    Description: Public hosted zone ID for the brand domain, published by infra/access/dns.yaml.
+  MailboxAddresses:
+    Type: CommaDelimitedList
+    Default: support@chartivex.market,privacy@chartivex.market
+    Description: Addresses that accept mail. SES rejects mail to any other address on the domain.
+  ForwardToAddress:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    Description: Address that receives forwarded mail. No default, so it is not stored in the repository. SES sends a verification email to it when the stack creates the identity. If it is already verified in this region, the create fails; remove that identity in the console first. Click the verification link before testing.
+  MailRetentionDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 30
+    Description: Days the raw inbound message stays in the mail bucket. The privacy policy must state this same figure.
+Conditions:
+  Production: !Equals
+  - !Ref 'Environment'
+  - production
+  TracingActive: !Or
+  - !Equals
+    - !Ref 'TracingMode'
+    - Active
+  - !Equals
+    - !Ref 'Environment'
+    - production
+Resources:
+  MailBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules:
+        - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+        - ServerSideEncryptionByDefault:
+            SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+        - Id: expire-inbound-mail
+          Status: Enabled
+          Prefix: inbound/
+          ExpirationInDays: !Ref 'MailRetentionDays'
+  MailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref 'MailBucket'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: AllowSesDelivery
+          Effect: Allow
+          Principal:
+            Service: ses.amazonaws.com
+          Action: s3:PutObject
+          Resource: !Sub '${MailBucket.Arn}/inbound/*'
+          Condition:
+            StringEquals:
+              AWS:SourceAccount: !Ref 'AWS::AccountId'
+        - Sid: DenyInsecureTransport
+          Effect: Deny
+          Principal: '*'
+          Action: s3:*
+          Resource:
+          - !GetAtt 'MailBucket.Arn'
+          - !Sub '${MailBucket.Arn}/*'
+          Condition:
+            Bool:
+              aws:SecureTransport: 'false'
+  DomainIdentity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref 'MailDomainName'
+      DkimSigningAttributes:
+        NextSigningKeyLength: RSA_2048_BIT
+  DkimRecord1:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref 'HostedZoneId'
+      Name: !GetAtt 'DomainIdentity.DkimDNSTokenName1'
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+      - !GetAtt 'DomainIdentity.DkimDNSTokenValue1'
+  DkimRecord2:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref 'HostedZoneId'
+      Name: !GetAtt 'DomainIdentity.DkimDNSTokenName2'
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+      - !GetAtt 'DomainIdentity.DkimDNSTokenValue2'
+  DkimRecord3:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref 'HostedZoneId'
+      Name: !GetAtt 'DomainIdentity.DkimDNSTokenName3'
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+      - !GetAtt 'DomainIdentity.DkimDNSTokenValue3'
+  MailExchangeRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref 'HostedZoneId'
+      Name: !Ref 'MailDomainName'
+      Type: MX
+      TTL: '300'
+      ResourceRecords:
+      - !Sub '10 inbound-smtp.${AWS::Region}.amazonaws.com'
+  SenderPolicyRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref 'HostedZoneId'
+      Name: !Ref 'MailDomainName'
+      Type: TXT
+      TTL: '300'
+      ResourceRecords:
+      - '"v=spf1 include:amazonses.com ~all"'
+  ForwardToIdentity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref 'ForwardToAddress'
+  ForwarderLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/mcp-mail-forwarder-${Environment}'
+      RetentionInDays: !If
+      - Production
+      - 14
+      - 3
+      Tags:
+      - Key: Project
+        Value: mcp-auth-subscriptions
+      - Key: Environment
+        Value: !Ref 'Environment'
+  ForwarderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: lambda.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: ForwarderMail
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub '${MailBucket.Arn}/inbound/*'
+          - Effect: Allow
+            Action: ses:SendRawEmail
+            Resource: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${MailDomainName}'
+      - PolicyName: ForwarderTelemetry
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mcp-mail-forwarder-${Environment}:log-stream:*'
+          - !If
+            - TracingActive
+            - Effect: Allow
+              Action:
+              - xray:PutTraceSegments
+              - xray:PutTelemetryRecords
+              Resource: '*'
+            - !Ref 'AWS::NoValue'
+  Forwarder:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub 'mcp-mail-forwarder-${Environment}'
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt 'ForwarderRole.Arn'
+      Architectures:
+      - arm64
+      MemorySize: 256
+      Timeout: 30
+      TracingConfig:
+        Mode: !If
+        - TracingActive
+        - Active
+        - PassThrough
+      LoggingConfig:
+        LogGroup: !Ref 'ForwarderLogGroup'
+      Environment:
+        Variables:
+          BUCKET: !Ref 'MailBucket'
+          PREFIX: inbound/
+          FORWARD_TO: !Ref 'ForwardToAddress'
+          MCP_ENVIRONMENT: !Ref 'Environment'
+          MCP_RELEASE: !Ref 'ReleaseId'
+      Code:
+        ZipFile: |
+          import email
+          import json
+          import os
+          import time
+
+          import boto3
+
+          s3 = boto3.client("s3")
+          ses = boto3.client("ses")
+
+
+          def emit(level, outcome, started, request_id, message_id=None, error=None):
+              fields = {
+                  "ts": round(time.time(), 3),
+                  "level": level,
+                  "service": "mail-forwarder",
+                  "environment": os.environ["MCP_ENVIRONMENT"],
+                  "release": os.environ["MCP_RELEASE"],
+                  "operation": "forward",
+                  "outcome": outcome,
+                  "duration_ms": int((time.time() - started) * 1000),
+                  "request_id": request_id,
+                  "message_id": message_id,
+                  "error_category": error,
+              }
+              print(json.dumps({k: v for k, v in fields.items() if v is not None}))
+
+
+          def handler(event, context):
+              started = time.time()
+              mail = event["Records"][0]["ses"]["mail"]
+              message_id = mail["messageId"]
+              mailbox = mail["destination"][0]
+              try:
+                  obj = s3.get_object(Bucket=os.environ["BUCKET"], Key=os.environ["PREFIX"] + message_id)
+                  msg = email.message_from_bytes(obj["Body"].read())
+                  original_sender = msg.get("From", "")
+                  for header in ("From", "Reply-To", "Sender", "Return-Path", "DKIM-Signature", "Authentication-Results"):
+                      del msg[header]
+                  msg["From"] = mailbox
+                  msg["Reply-To"] = original_sender
+                  ses.send_raw_email(
+                      Source=mailbox,
+                      Destinations=[os.environ["FORWARD_TO"]],
+                      RawMessage={"Data": msg.as_bytes()},
+                  )
+              except Exception as exc:
+                  emit("ERROR", "failed", started, context.aws_request_id, message_id, type(exc).__name__)
+                  raise
+              emit("INFO", "forwarded", started, context.aws_request_id, message_id)
+              return {"disposition": "forwarded"}
+  ForwarderInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref 'Forwarder'
+      Action: lambda:InvokeFunction
+      Principal: ses.amazonaws.com
+      SourceAccount: !Ref 'AWS::AccountId'
+      SourceArn: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${ReceiptRuleSet}:receipt-rule/forward-mailboxes'
+  ReceiptRuleSet:
+    Type: AWS::SES::ReceiptRuleSet
+    Properties:
+      RuleSetName: !Sub 'mcp-mail-${Environment}'
+  ForwardRule:
+    Type: AWS::SES::ReceiptRule
+    DependsOn:
+    - DomainIdentity
+    - MailBucketPolicy
+    - ForwarderInvokePermission
+    Properties:
+      RuleSetName: !Ref 'ReceiptRuleSet'
+      Rule:
+        Name: forward-mailboxes
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: !Ref 'MailboxAddresses'
+        Actions:
+        - S3Action:
+            BucketName: !Ref 'MailBucket'
+            ObjectKeyPrefix: inbound/
+        - LambdaAction:
+            FunctionArn: !GetAtt 'Forwarder.Arn'
+            InvocationType: Event
+  ActivatorLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/mcp-mail-activator-${Environment}'
+      RetentionInDays: !If
+      - Production
+      - 14
+      - 3
+  ActivatorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: lambda.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: ActivateReceiptRuleSet
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action: ses:SetActiveReceiptRuleSet
+            Resource: '*'
+          - Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/mcp-mail-activator-${Environment}:log-stream:*'
+          - !If
+            - TracingActive
+            - Effect: Allow
+              Action:
+              - xray:PutTraceSegments
+              - xray:PutTelemetryRecords
+              Resource: '*'
+            - !Ref 'AWS::NoValue'
+  ActivatorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub 'mcp-mail-activator-${Environment}'
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt 'ActivatorRole.Arn'
+      Architectures:
+      - arm64
+      MemorySize: 128
+      Timeout: 60
+      TracingConfig:
+        Mode: !If
+        - TracingActive
+        - Active
+        - PassThrough
+      LoggingConfig:
+        LogGroup: !Ref 'ActivatorLogGroup'
+      Code:
+        ZipFile: |
+          import json
+
+          import boto3
+          import cfnresponse
+
+          ses = boto3.client("ses")
+
+
+          def handler(event, context):
+              props = event.get("ResourceProperties", {})
+              deleting = event["RequestType"] == "Delete"
+              physical = event.get("PhysicalResourceId", props.get("RuleSetName", "receipt-rule-set-activation"))
+              status = cfnresponse.SUCCESS
+              try:
+                  if deleting:
+                      ses.set_active_receipt_rule_set()
+                  else:
+                      ses.set_active_receipt_rule_set(RuleSetName=props["RuleSetName"])
+              except Exception as exc:
+                  # Failing to deactivate must not block stack deletion; a failed activation must fail the stack.
+                  status = cfnresponse.SUCCESS if deleting else cfnresponse.FAILED
+                  print(json.dumps({"level": "ERROR", "service": "mail-activator", "operation": "set-active-rule-set", "outcome": "failed", "error_category": type(exc).__name__}))
+              cfnresponse.send(event, context, status, {}, physical)
+  ActiveReceiptRuleSet:
+    Type: Custom::ActiveReceiptRuleSet
+    DependsOn: ForwardRule
+    Properties:
+      ServiceToken: !GetAtt 'ActivatorFunction.Arn'
+      RuleSetName: !Ref 'ReceiptRuleSet'
+Outputs:
+  MailBucketName:
+    Value: !Ref 'MailBucket'
+  ForwarderFunctionArn:
+    Value: !GetAtt 'Forwarder.Arn'
+  ReceiptRuleSetName:
+    Value: !Ref 'ReceiptRuleSet'
