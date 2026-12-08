@@ -11,6 +11,7 @@ RUN --mount=type=secret,id=proxy_ca \
 COPY contracts ./contracts
 COPY billing ./billing
 COPY access ./access
+COPY admin ./admin
 COPY authorizer ./authorizer
 COPY security ./security
 COPY observability ./observability
