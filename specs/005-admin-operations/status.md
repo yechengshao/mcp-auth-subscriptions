@@ -13,18 +13,26 @@ Dated decisions and local evidence for [spec 005](spec.md). Requirements live in
 - **2026-12-08, owner decision (supersedes the 12-08 decision that left Cognito unchanged)**: revocation ends the paid term in billing, then signs the user out of Cognito through access's `signOutUser`. The Cognito user stays enabled. The subscriber's next refresh fails, and their next sign-in opens the plan page. Access's `disableUser` is renamed `signOutUser` and no longer disables users. The access role loses `AdminDisableUser` in the template.
 - **2026-12-08, design decision**: a new paid term replaces a revoked entitlement. Activation used to reject any new payment while the old `valid_until` was in the future, so a re-purchase would have stalled at `paid_term_conflict`. The conflict check now applies only to an allowed entitlement.
 - **2026-12-08, design decision**: admin reads the access Cognito issuer from SSM at runtime. Its deploy inputs are `Environment`, `ReleaseId` and `TracingMode`, and production always traces. The use case is in `admin/revoke-user.ts`, separate from the AWS adapters in `admin/handler.ts`.
+- **2026-12-08, owner decision**: a rerun of an old revocation after a new purchase still ends the new term. This is the documented operator rule in the contract's repeat behaviour. Binding the revoke to a subscription ID is deferred until revokes are rerun routinely.
+- **2026-12-08, correction**: the admin template description now says admin signs the user out and the user stays enabled. The text-only change shipped as `admin-2026-12-08.4`.
 
-## Local evidence (not deployed)
+## Evidence
 
-- Typecheck clean; 434 tests pass on Node 24, including the billing-then-access revocation, refusal, alias and redaction tests, and access's sign-out-only native operation, and a purchase after revocation that activates a new term. That purchase test fails with `paid_term_conflict` without the activation fix.
+- Typecheck clean; 434 tests pass on Node 24, including the billing-then-access revocation, refusal, alias and redaction tests, access's sign-out-only native operation, and a purchase after revocation that activates a new term. That purchase test fails with `paid_term_conflict` without the activation fix.
 - `infra/admin/runtime.yaml`, `infra/admin/publication.yaml`, `infra/access/publication.yaml` and `infra/observability/template.yaml` pass `sam validate --lint`.
 - The admin zip builds with `npm run build:admin`.
+- Deployed to test on 2026-12-08 from commit `58765b5` on `main`. Access and billing were built from `915a8d0`.
+  - Access `access-2026-12-08.2`, live alias version 24.
+  - Billing `billing-2026-12-08.2`, live alias version 11.
+  - Admin `admin-2026-12-08.4`, live alias version 3.
+  - The earlier `access-2026-12-08.1` and `billing-2026-12-08.1` tags were built from older commits and were not reused, because ECR tags are immutable.
+- Deploy order held: access, then billing, then admin. Admin sends `signOutUser`, which access must accept first.
+- The test subscriber's Cognito user was re-enabled on 2026-12-08 at 21:00 UTC after the earlier disable.
+- A revocation of the test subscriber returned `revoked` at 21:04:23 UTC. A new basic term activated at 21:05:26 UTC (revision 5), as shown by the entitlement record.
+- The unattributed `/token` call at 16:28:31 UTC was a normal refresh-token rotation for the owner's own Cognito account, served by `access-2026-12-08.1`. It was not related to the revocation.
 
-## Not run
+## Not verified
 
-- Deploy the admin publication stack and the access publication stack, which removes the unused revocation role. The observability stack is not needed for admin.
-- Create the `admin-publish` GitHub environment, variable and secret.
-- Publish an `admin-…` release and deploy `mcp-admin-runtime-test`.
-- Live: refused refresh and token issuance after revocation, the Cognito refresh token ended, a new sign-in opens the plan page, and a new purchase after revocation activates a new term. CloudWatch and X-Ray delivery for the admin function.
-- Infrastructure: the template no longer gives the access role `cognito-idp:AdminDisableUser`. The access template change and the admin change are not deployed. Deploy access before admin, because admin now sends `signOutUser`.
-- The test subscriber was disabled in Cognito by the earlier revocation. Re-enabling it is a manual Cognito change and has not been done.
+- Live refused refresh after revocation, checked directly against the endpoints. The owner ran a sign-in test and reported it correct, but no recorded test run covers the refused refresh itself.
+- CloudWatch and X-Ray delivery for the admin function.
+- Subscription-bound revocation, which is deferred (see the decision above).
