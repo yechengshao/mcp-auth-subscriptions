@@ -46,14 +46,14 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] P001 Write `.github/workflows/publish-site.yml`: triggers on `main` when `site/**` changes and on manual dispatch; uses OIDC with the role from I002; runs in the `site-publish` environment; runs `aws s3 sync site/ s3://<bucket> --delete` and a CloudFront invalidation for `/*`. Covers FR-011.
 - [x] P002 Create the `site-publish` GitHub environment with the owner as required reviewer, and set the role ARN, bucket and distribution as environment variables. Covers FR-011. Depends on: I005. Environment created by the owner, with the variables set, 2026-12-08. Values and procedure in `docs/runbook.md` section 8.
 - [ ] P003 Add a workflow test: a dry run (`aws s3 sync --dryrun`) on a pull request, with no upload. Check: the dry-run lists the four files only.
-- [ ] P004 Run the publish workflow from `main` after the owner approves the environment. Check: the run succeeds and each uploaded file matches its local SHA-256 hash. Depends on: D005.
+- [x] P004 Run the publish workflow from `main` after the owner approves the environment. Check: the run succeeds and each uploaded file matches its local SHA-256 hash. Depends on: D005. Run 48191155720 (commit `35d40a8`) completed successfully on 2026-12-08, including the SHA-256 verification and the CloudFront invalidation. Published while D005 (data licensing) is still open, by owner decision.
 
 ## Phase 5: Verification
 
-- [ ] V001 Check each page returns HTTP 200 over HTTPS on the chosen domain, from a private window. Covers FR-002. Depends on: P004.
-- [ ] V002 Search the deployed HTML for placeholders, the old product name, and any external origin (the site loads no external resources). Check: no matches.
-- [ ] V003 Confirm the privacy and terms URLs load and the support email link works. Covers acceptance check 1 in spec 004.
-- [ ] V004 Record the four public URLs in this file for use in the directory forms. Depends on: V001–V003.
+- [x] V001 Check each page returns HTTP 200 over HTTPS on the chosen domain, from a private window. Covers FR-002. Depends on: P004. Checked 2026-12-08 with curl (not a private browser window): `https://chartivex.market/`, `/privacy.html`, `/support.html` and `/terms.html` all return 200.
+- [x] V002 Search the deployed HTML for placeholders, the old product name, and any external origin (the site loads no external resources). Check: no matches. Checked 2026-12-08 on the live HTML: no `[` placeholders, no `tradingview.chat`, CryptoSieve or TradingMCP names, and no external scripts, stylesheets or links.
+- [x] V003 Confirm the privacy and terms URLs load and the support email link works. Covers acceptance check 1 in spec 004. Checked 2026-12-08: both URLs return 200, and the `mailto:` links point to `support@chartivex.market` and `privacy@chartivex.market`. Mail delivery to the forwarding addresses was tested earlier with the mail forwarder. No new test email was sent.
+- [x] V004 Record the four public URLs in this file for use in the directory forms. Depends on: V001–V003. Public URLs: `https://chartivex.market/`, `https://chartivex.market/privacy.html`, `https://chartivex.market/support.html`, `https://chartivex.market/terms.html`. Directory forms are still on hold (Phase 6 skipped).
 
 ## Phase 6: Listing submission (skipped at owner request, 2026-12-08)
 
