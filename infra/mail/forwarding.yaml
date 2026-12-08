@@ -187,7 +187,9 @@ Resources:
             Resource: !Sub '${MailBucket.Arn}/inbound/*'
           - Effect: Allow
             Action: ses:SendRawEmail
-            Resource: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${MailDomainName}'
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${MailDomainName}'
+            - !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${ForwardToAddress}'
       - PolicyName: ForwarderTelemetry
         PolicyDocument:
           Version: '2012-10-17'
