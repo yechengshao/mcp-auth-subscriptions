@@ -122,7 +122,7 @@ Resources:
       Type: String
       Tier: Standard
       Value: !GetAtt UserPool.Arn
-      Description: Cognito user pool ARN read by the access runtime for the native disableUser operation.
+      Description: Cognito user pool ARN read by the access runtime for the native signOutUser operation.
   CognitoClientIdParameter:
     Type: AWS::SSM::Parameter
     Properties:

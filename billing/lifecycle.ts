@@ -52,7 +52,8 @@ export function reduceLifecycle(current: PaidTerm | null, observation: Observati
         if (term.starts_at !== observation.paid_at || canonicalJson(term.snapshot) !== canonicalJson(snapshot)) throw new Error('payment_conflict');
       } else {
         // Active-term replacements require the separately priced/credited upgrade transaction.
-        if (term && term.valid_until > observation.paid_at) throw new Error('active_term_conflict');
+        // A revoked term is not active, so a new purchase replaces it.
+        if (term && !term.revoked && term.valid_until > observation.paid_at) throw new Error('active_term_conflict');
         term = { payment_id: observation.payment_id, starts_at: observation.paid_at,
           valid_until: termExpiry(observation.paid_at, snapshot.service_term), snapshot: structuredClone(snapshot), revoked: false };
         changed = true;

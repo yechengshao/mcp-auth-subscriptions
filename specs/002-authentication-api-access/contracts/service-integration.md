@@ -19,8 +19,8 @@ Spec 001's existing [report schema](../../../../tradingview-mcp/specs/001-add-la
 
 ## Native operations
 
-Access accepts one native operation, `disableUser`, from the admin function's invoke permission ([005 contract](../../005-admin-operations/contracts/revoke-user.md)). The gateway cannot reach it. The HTTP path rejects any event that carries an `operation` field. An event with `operation` and no HTTP shape goes to native handling, which accepts only `disableUser` with `schema_version` 1, the matching environment, the configured Cognito issuer, a valid subject, operator and reason, and a correlation ID.
+Access accepts one native operation, `signOutUser`, from the admin function's invoke permission ([005 contract](../../005-admin-operations/contracts/revoke-user.md)). The gateway cannot reach it. The HTTP path rejects any event that carries an `operation` field. An event with `operation` and no HTTP shape goes to native handling, which accepts only `signOutUser` with `schema_version` 1, the matching environment, the configured Cognito issuer, a valid subject, operator and reason, and a correlation ID.
 
-`disableUser` finds the Cognito user by `sub` and requires exactly one match. It then disables the user and signs out their Cognito sessions. Zero or several matches return `cognito_user_not_found` and change nothing. Repeating the call is safe.
+`signOutUser` finds the Cognito user by `sub` and requires exactly one match. It then runs `AdminUserGlobalSignOut`, which ends the user's Cognito sessions and refresh tokens. It never disables the user, so the subscriber can sign in again. Zero or several matches return `cognito_user_not_found` and change nothing. Repeating the call is safe.
 
-The access role holds `cognito-idp:ListUsers`, `AdminDisableUser` and `AdminUserGlobalSignOut` on its user pool for this operation only. The pool ARN is a deploy input used only to scope that policy. Access owns identity; billing owns entitlement state.
+The access role holds `cognito-idp:ListUsers` and `cognito-idp:AdminUserGlobalSignOut` on its user pool for this operation only. It holds no `AdminDisableUser`. The pool ARN is a deploy input used only to scope that policy. Access owns identity; billing owns entitlement state.

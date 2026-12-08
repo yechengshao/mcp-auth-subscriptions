@@ -62,3 +62,5 @@ Billing exposes `revokeEntitlement` for the admin service only ([005 contract](.
 - **Success**: top-level `ok` with `payload: { allowed: false, outcome_detail: revoked }`.
 
 After the commit, issuance, refresh and billing management deny ([002 authorization](../../002-authentication-api-access/contracts/authorization.md)). Access JWTs already issued stay valid until `exp`. Refunds, Stripe subscription cancellation and term extension are not part of this operation.
+
+A later purchase is not blocked by a revoked term. Activation rejects a new paid term with `paid_term_conflict` only while the current entitlement is `allowed` and unexpired. A revoked entitlement keeps its `valid_until`, so the new term replaces it at the next revision and runs from its own payment time. Access then signs the user out of Cognito. The Cognito user stays enabled (005 policy, 2026-12-08).

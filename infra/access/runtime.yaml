@@ -18,7 +18,7 @@ Parameters:
   UserPoolArn:
     Type: AWS::SSM::Parameter::Value<String>
     Default: /mcp/test/access/user-pool-arn
-    Description: SSM parameter holding the Cognito user pool ARN (published by the access auth stack). Used for the native disableUser operation.
+    Description: SSM parameter holding the Cognito user pool ARN (published by the access auth stack). Used for the native signOutUser operation.
   StateTableName:
     Type: String
   StateTableArn:
@@ -93,7 +93,6 @@ Resources:
           - Effect: Allow
             Action:
             - cognito-idp:ListUsers
-            - cognito-idp:AdminDisableUser
             - cognito-idp:AdminUserGlobalSignOut
             Resource: !Ref 'UserPoolArn'
           - Effect: Allow

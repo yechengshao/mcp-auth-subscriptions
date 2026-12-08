@@ -27,10 +27,10 @@ function fixture(overrides: Record<string, string> = {}) {
   };
   const ssm = { send: async (command: { input: { Name: string } }) => ({ Parameter: { Value: parameters[command.input.Name] } }) };
   const lambda = {
-    send: async (command: { input: { Payload: Uint8Array } }) => {
+    send: async (command: { input: { FunctionName: string; Payload: Uint8Array } }) => {
       const payload = JSON.parse(new TextDecoder().decode(command.input.Payload)) as { operation: string };
-      invocations.push(payload.operation);
-      const body = payload.operation === 'revokeEntitlement' ? billingReply() : { outcome: 'disabled' };
+      invocations.push(`${payload.operation}@${command.input.FunctionName.split(':').at(-2)}`);
+      const body = payload.operation === 'revokeEntitlement' ? billingReply() : { outcome: 'signed_out' };
       return { Payload: new TextEncoder().encode(JSON.stringify(body)) };
     },
   };
@@ -45,24 +45,39 @@ function fixture(overrides: Record<string, string> = {}) {
 const request: RevocationRequest = { schema_version: 1, operation: 'revokeUser', environment: 'test', correlation_id: 'corr_redaction',
   identity: { issuer, subject: 'SUBJECT_SECRET' }, input: { reason: 'REASON_SECRET cancelled early', operator: 'OPERATOR_SECRET' } };
 
-test('a revocation runs billing then access and logs one transition without the reason, operator or subject', async () => {
+test('a revocation runs billing then access, and logs one transition without the reason, operator or subject', async () => {
   const { handle, invocations, telemetryLines } = fixture();
   const result = await handle(request);
   assert.equal(result.outcome, 'revoked');
-  assert.deepEqual(invocations, ['revokeEntitlement', 'disableUser']);
+  assert.deepEqual(invocations, ['revokeEntitlement@mcp-billing-test', 'signOutUser@mcp-access-test']);
   const output = telemetryLines.join('\n');
   for (const secret of ['REASON_SECRET', 'OPERATOR_SECRET', 'SUBJECT_SECRET']) assert.equal(output.includes(secret), false);
   assert.ok(output.includes('corr_redaction'));
   assert.equal(telemetryLines.filter(line => line.includes('user_revoked')).length, 1);
 });
 
-test('a repeated revocation still returns revoked, because billing answers already_disabled and access disable is idempotent', async () => {
+test('a repeated revocation still returns revoked, because billing answers already_disabled and sign-out is idempotent', async () => {
   const { handle, invocations } = fixture();
   assert.equal((await handle(request)).outcome, 'revoked');
   const again = await handle(request);
   assert.equal(again.outcome, 'revoked');
   assert.equal(again.billing_detail, 'already_disabled');
-  assert.deepEqual(invocations, ['revokeEntitlement', 'disableUser', 'revokeEntitlement', 'disableUser']);
+  assert.deepEqual(invocations, [
+    'revokeEntitlement@mcp-billing-test', 'signOutUser@mcp-access-test',
+    'revokeEntitlement@mcp-billing-test', 'signOutUser@mcp-access-test',
+  ]);
+});
+
+test('a billing alias that names another function stops before any invoke', async () => {
+  const wrong = fixture({ '/mcp/test/billing/alias-arn': `arn:aws:lambda:${region}:${account}:function:mcp-access-test:live` });
+  await assert.rejects(wrong.handle(request), /invalid_alias_parameter/);
+  assert.deepEqual(wrong.invocations, []);
+});
+
+test('a broken access alias parameter stops before billing is invoked, so no half revocation starts', async () => {
+  const broken = fixture({ '/mcp/test/access/alias-arn': 'not-an-alias' });
+  await assert.rejects(broken.handle(request), /invalid_alias_parameter/);
+  assert.deepEqual(broken.invocations, []);
 });
 
 test('the issuer comes from the access parameter: another issuer is refused, and a malformed published value stops before any invoke', async () => {

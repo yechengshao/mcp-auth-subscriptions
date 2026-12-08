@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 
 /**
  * Revocation use case: the decision and its order. It depends only on the ports below, so it runs without AWS.
- * Billing ends the entitlement first; access disables the Cognito user only after billing answers ok.
- * Existing access tokens last until they expire (up to the access token TTL), because access tokens are self-contained JWTs.
+ * Billing ends the entitlement first; access then signs the user out of Cognito, only after billing answers ok.
+ * The Cognito user stays enabled, so the subscriber can sign in again and buy a new plan (operator policy, 2026-12-08).
+ * Access refuses refresh and token issuance once the entitlement is not allowed.
+ * Access tokens already issued last until they expire, because access tokens are self-contained JWTs.
  */
 export interface RevocationConfig { environment: string; issuer: string }
 export interface RevocationRequest {
@@ -12,7 +14,7 @@ export interface RevocationRequest {
 }
 export interface RevocationPorts {
   revokeEntitlement(payload: Record<string, unknown>): Promise<{ outcome?: string; payload?: { outcome_detail?: string } }>;
-  disableUser(payload: Record<string, unknown>): Promise<{ outcome?: string }>;
+  signOutUser(payload: Record<string, unknown>): Promise<{ outcome?: string }>;
 }
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
@@ -31,12 +33,12 @@ export async function revokeUser(config: RevocationConfig, request: RevocationRe
     correlation_id: correlationId, idempotency_key: correlationId, identity: request.identity,
     input: { reason: request.input.reason, operator: request.input.operator } });
   if (billing.outcome !== 'ok') return { outcome: 'billing_refused', billing_outcome: billing.outcome ?? 'unknown', correlation_id: correlationId };
-  const access = await ports.disableUser({ schema_version: 1, operation: 'disableUser', environment: config.environment,
+  const access = await ports.signOutUser({ schema_version: 1, operation: 'signOutUser', environment: config.environment,
     correlation_id: correlationId, identity: request.identity, input: { reason: request.input.reason, operator: request.input.operator } });
   if (access.outcome === 'cognito_user_not_found') {
     return { outcome: 'cognito_user_not_found', billing_detail: billing.payload?.outcome_detail, correlation_id: correlationId };
   }
-  if (access.outcome !== 'disabled') {
+  if (access.outcome !== 'signed_out') {
     return { outcome: 'access_refused', access_outcome: access.outcome ?? 'unknown', billing_detail: billing.payload?.outcome_detail, correlation_id: correlationId };
   }
   return { outcome: 'revoked', billing_detail: billing.payload?.outcome_detail, correlation_id: correlationId };

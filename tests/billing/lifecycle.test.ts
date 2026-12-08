@@ -60,3 +60,12 @@ test('pending renewal preserves an existing paid interval without extending it',
   assert.throws(() => reduceLifecycle({ ...term, valid_until: term.valid_until + 1 }, { kind: 'navigation' }, snapshot, now));
   assert.throws(() => reduceLifecycle(term, { kind: 'revoke', authorized: false }, snapshot, now));
 });
+test('a revoked term does not block a new paid term, which replaces it from its own payment time', () => {
+  const term = reduceLifecycle(null, payment, snapshot, now).term!;
+  const revoked = reduceLifecycle(term, { kind: 'revoke', authorized: true }, snapshot, now).term!;
+  const repurchase = reduceLifecycle(revoked, { ...payment, payment_id: 'pi_repurchase', paid_at: now + 60 }, snapshot, now + 60);
+  assert.equal(repurchase.changed, true); assert.equal(repurchase.eligible, true); assert.equal(repurchase.next, 'access');
+  assert.equal(repurchase.term!.payment_id, 'pi_repurchase'); assert.equal(repurchase.term!.starts_at, now + 60);
+  assert.equal(repurchase.term!.revoked, false);
+  assert.throws(() => reduceLifecycle(repurchase.term, { ...payment, payment_id: 'pi_overlap', paid_at: now + 120 }, snapshot, now + 120));
+});

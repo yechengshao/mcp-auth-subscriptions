@@ -7,7 +7,7 @@ Counts below are as of 2026-11-10; the linked task files are authoritative.
 | [001 — MCP service](../../tradingview-mcp/specs/001-add-lambda-deployment/spec.md) | Existing tools, finite Lambda transport/health, provider environment, ECR/publication/IAM | Legacy HTTP delivered locally; 44/58 tasks checked ([task list](../../tradingview-mcp/specs/001-add-lambda-deployment/tasks.md)); REST/live follow-up pending |
 | [002 — Access](002-authentication-api-access/spec.md) | Cognito, Node.js onboarding with durable state, OAuth tokens, REST API/authorizer and subscriber usage plans | Local implementation complete; 24/25 tasks checked ([task list](002-authentication-api-access/tasks.md)); T013 live acceptance not run (blocked on live prerequisites) |
 | [003 — Billing](003-billing-subscriptions/spec.md) | Separate billing Lambda/DynamoDB, plan/order/Stripe, entitlements and durable decision history | Local implementation complete; 13/14 tasks checked ([task list](003-billing-subscriptions/tasks.md)); image published (run 45482349557); B014 live Stripe/AWS gate blocked on prerequisites |
-| [005 — Admin operations](005-admin-operations/spec.md) | Operator-only native revocation: billing entitlement, then Cognito disable and sign-out through access; admin release and IAM | Local implementation; not deployed; live acceptance not run |
+| [005 — Admin operations](005-admin-operations/spec.md) | Operator-only native revocation: billing entitlement, then Cognito sign-out through access (the user is not disabled); admin release and IAM | Local implementation; not deployed; live acceptance not run |
 
 ```mermaid
 flowchart LR

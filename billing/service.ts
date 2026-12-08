@@ -242,7 +242,7 @@ export class BillingService {
       if (!quote || !reservation || !source || quote.state !== 'confirmed' || reservation.state !== 'held' || reservation.order_id !== order.order_id ||
           reservation.quote_id !== quote.quote_id || source.revision !== quote.source_revision || source.term_id !== quote.source_term_id || source.revoked ||
           !previous?.allowed || previous.valid_until !== source.paid_through || previous.plan_id !== source.snapshot.plan_id) throw new Error('paid_upgrade_repair_required');
-    } else if (previous && previous.valid_until > payment.paidAt) throw new Error('paid_term_conflict');
+    } else if (previous?.allowed === true && previous.valid_until > payment.paidAt) throw new Error('paid_term_conflict'); // A revoked entitlement is not active and is replaced.
     const validUntil = termExpiry(payment.paidAt, snapshot.service_term), revision = (previous?.revision ?? 0) + 1;
     const subscriptionId = order.order_id;
     const projection = { ...entitlementKey, entity_type: 'entitlement', schema_version: 1, revision, environment: this.store.environment,

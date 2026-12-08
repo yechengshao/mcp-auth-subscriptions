@@ -7,7 +7,7 @@ import { revokeUser, type RevocationPorts, type RevocationRequest } from './revo
 
 /**
  * Admin adapters and composition. The revocation decision lives in revoke-user.ts; this module only reads
- * published configuration (alias ARNs and the access issuer) and invokes the downstream aliases.
+ * published configuration (the alias ARNs and the access issuer) and invokes the billing and access aliases.
  * It holds no Cognito or DynamoDB permissions of its own, and it never logs the operator's free-text reason.
  */
 export type Service = 'billing' | 'access';
@@ -76,7 +76,7 @@ export function createAdminHandler(deps: AdminDependencies) {
       const issuer = await loadIssuer();
       const ports: RevocationPorts = {
         revokeEntitlement: payload => telemetry.dependency('lambda.invoke_billing', async () => invokeAlias(lambda, (await loadAliases()).billing, payload)),
-        disableUser: payload => telemetry.dependency('lambda.invoke_access', async () => invokeAlias(lambda, (await loadAliases()).access, payload)),
+        signOutUser: payload => telemetry.dependency('lambda.invoke_access', async () => invokeAlias(lambda, (await loadAliases()).access, payload)),
       };
       return revokeUser({ environment, issuer }, request, ports);
     });

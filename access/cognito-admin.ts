@@ -1,10 +1,12 @@
-import { AdminDisableUserCommand, AdminUserGlobalSignOutCommand, CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { AdminUserGlobalSignOutCommand, CognitoIdentityProviderClient, ListUsersCommand } from '@aws-sdk/client-cognito-identity-provider';
 import type { Telemetry } from '../observability/telemetry.js';
 
-/** Cognito administration. Only the access service holds these permissions; operators reach them through the native disableUser operation. */
+/**
+ * Cognito administration. Only the access service holds these permissions, and only for the native signOutUser operation.
+ * There is no disable path: revocation signs users out and leaves them enabled.
+ */
 export interface CognitoAdmin {
   findUsernames(subject: string): Promise<string[]>;
-  disable(username: string): Promise<void>;
   signOut(username: string): Promise<void>;
 }
 
@@ -35,10 +37,6 @@ export function cognitoAdmin(issuer: string, telemetry: Telemetry): CognitoAdmin
       const users = await telemetry.dependency('cognito.request', () => client.send(new ListUsersCommand({ UserPoolId: userPoolId,
         Filter: `sub = "${subject}"`, Limit: 2 })));
       return (users.Users ?? []).map(user => user.Username).filter((name): name is string => typeof name === 'string');
-    },
-    async disable(username) {
-      const { client, userPoolId } = pool();
-      await telemetry.dependency('cognito.request', () => client.send(new AdminDisableUserCommand({ UserPoolId: userPoolId, Username: username })));
     },
     async signOut(username) {
       const { client, userPoolId } = pool();

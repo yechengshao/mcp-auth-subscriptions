@@ -10,23 +10,23 @@ function ports(overrides: Partial<RevocationPorts> = {}, calls: string[] = []): 
   return {
     async revokeEntitlement(payload) { calls.push(`billing:${String((payload as { operation: string }).operation)}`);
       return { outcome: 'ok', payload: { outcome_detail: 'revoked' } }; },
-    async disableUser(payload) { calls.push(`access:${String((payload as { operation: string }).operation)}`); return { outcome: 'disabled' }; },
+    async signOutUser(payload) { calls.push(`access:${String((payload as { operation: string }).operation)}`); return { outcome: 'signed_out' }; },
     ...overrides,
   };
 }
 
-test('a revocation ends the billing entitlement first, then asks the access service to disable the user', async () => {
+test('a revocation ends the billing entitlement, then signs the user out of Cognito', async () => {
   const calls: string[] = [];
   const result = await revokeUser(config, request, ports({}, calls));
   assert.deepEqual(result, { outcome: 'revoked', billing_detail: 'revoked', correlation_id: 'corr_fixture' });
-  assert.deepEqual(calls, ['billing:revokeEntitlement', 'access:disableUser']);
+  assert.deepEqual(calls, ['billing:revokeEntitlement', 'access:signOutUser']);
 });
 
-test('the same correlation id and reason reach both services', async () => {
+test('the same correlation id, identity and reason reach both services', async () => {
   const seen: Record<string, unknown>[] = [];
   await revokeUser(config, request, ports({
     async revokeEntitlement(payload) { seen.push(payload); return { outcome: 'ok', payload: { outcome_detail: 'revoked' } }; },
-    async disableUser(payload) { seen.push(payload); return { outcome: 'disabled' }; },
+    async signOutUser(payload) { seen.push(payload); return { outcome: 'signed_out' }; },
   }));
   assert.equal(seen.length, 2);
   for (const payload of seen) {
@@ -36,24 +36,34 @@ test('the same correlation id and reason reach both services', async () => {
   }
 });
 
-test('a billing refusal leaves the access service untouched', async () => {
+test('a billing refusal is reported, and access is not called', async () => {
   const calls: string[] = [];
-  const result = await revokeUser(config, request, ports({ async revokeEntitlement() { return { outcome: 'denied' }; } }, calls));
-  assert.equal(result.outcome, 'billing_refused');
-  assert.deepEqual(calls, []);
+  const result = await revokeUser(config, request, ports({
+    async revokeEntitlement() { calls.push('billing'); return { outcome: 'denied' }; },
+    async signOutUser() { calls.push('access'); return { outcome: 'signed_out' }; },
+  }));
+  assert.deepEqual(result, { outcome: 'billing_refused', billing_outcome: 'denied', correlation_id: 'corr_fixture' });
+  assert.deepEqual(calls, ['billing']);
 });
 
-test('a missing or ambiguous Cognito user, reported by the access service, is not guessed', async () => {
-  const result = await revokeUser(config, request, ports({ async disableUser() { return { outcome: 'cognito_user_not_found' }; } }));
-  assert.equal(result.outcome, 'cognito_user_not_found');
+test('a missing or ambiguous Cognito user, reported by access, is not guessed; billing still stands', async () => {
+  const result = await revokeUser(config, request, ports({ async signOutUser() { return { outcome: 'cognito_user_not_found' }; } }));
+  assert.deepEqual(result, { outcome: 'cognito_user_not_found', billing_detail: 'revoked', correlation_id: 'corr_fixture' });
 });
 
-test('an access refusal after billing succeeded is reported, so the operator can retry the whole revocation', async () => {
-  const result = await revokeUser(config, request, ports({ async disableUser() { return { outcome: 'invalid_native_request' }; } }));
+test('an access refusal after billing succeeded is reported, so the operator can rerun the whole revocation', async () => {
+  const result = await revokeUser(config, request, ports({ async signOutUser() { return { outcome: 'invalid_native_request' }; } }));
   assert.deepEqual(result, { outcome: 'access_refused', access_outcome: 'invalid_native_request', billing_detail: 'revoked', correlation_id: 'corr_fixture' });
 });
 
-test('requests for another environment, issuer, malformed subject or short reason are refused before any call', async () => {
+test('a repeated revocation reports revoked, with billing detail already_disabled', async () => {
+  const result = await revokeUser(config, request, ports({
+    async revokeEntitlement() { return { outcome: 'ok', payload: { outcome_detail: 'already_disabled' } }; },
+  }));
+  assert.deepEqual(result, { outcome: 'revoked', billing_detail: 'already_disabled', correlation_id: 'corr_fixture' });
+});
+
+test('requests for another environment, issuer, malformed subject, short reason or bad correlation id are refused before any call', async () => {
   const calls: string[] = [];
   const refused = [
     { ...request, environment: 'prod' },
@@ -61,6 +71,7 @@ test('requests for another environment, issuer, malformed subject or short reaso
     { ...request, identity: { issuer: config.issuer, subject: 'owner"fixture' } },
     { ...request, input: { reason: 'no', operator: 'ops_fixture' } },
     { ...request, input: { reason: 'Customer cancelled early', operator: 'ops fixture' } },
+    { ...request, correlation_id: 'bad id with spaces' },
   ];
   for (const value of refused) await assert.rejects(revokeUser(config, value, ports({}, calls)));
   assert.deepEqual(calls, []);
