@@ -1,6 +1,6 @@
 # Tasks 004: Public listing site
 
-**Updated**: 2026-12-05 · **Status**: Draft, not started. Waiting on owner approval of spec 004 and the decisions in D001–D004.
+**Updated**: 2026-12-08 · **Status**: On hold, not published. The listing waits on market data licensing (D005). The site bucket is empty (checked 2026-12-08) and the publish workflow is not on `main`. Do not merge this branch to `main` until D005 is closed, because the publish workflow runs from `main`.
 
 Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this folder. Do not change access or billing code or templates in this feature. Each task ends with a visible check: a file, a test output, a URL, or a recorded decision.
 
@@ -10,6 +10,7 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] D002 Confirm the product name Chartivex after trademark and directory clearance (USPTO search for CHARTIVEX in classes 9 and 42, WHOIS for chartivex.market, and the Claude and ChatGPT directories).
 - [ ] D003 Provide the country, the refund policy and the retention periods for the terms and privacy pages. Covers FR-003 and FR-005. Refund policy decided 2026-12-08: keep the 7-day full refund and the fewer-than-50-requests condition as drafted in `site/terms.html`, applied by support by hand (no automated refund in the system). Still open: the country for governing law, and the retention periods on the privacy page.
 - [x] D004 Decide whether the operator stays an individual or forms a company. Update the operator line on all pages if it changes. Decided 2026-12-08: the operator stays an individual (Yecheng Shao), so the operator line is unchanged.
+- [ ] D005 License or replace the market data sources before listing. Blocks P004 and S004. Decision 2026-12-08: hold the listing (option C). Current sources are unofficial or unlicensed, found in `tradingview-mcp` (`origin` is `yechengshao/tradingview-mcp`): TradingView scanner endpoints through `tradingview-screener` and `tradingview-ta`; Yahoo Finance's unofficial chart and options API; Yahoo calls routed through a Webshare rotating proxy when credentials are set (`PROXY_ENABLED` defaults to true in `infra/lambda/runtime-rest.yaml`); and a symbol-search call that sends browser-spoofed headers. Marketaux (free plan) and CoinGecko (free tier) need their commercial terms checked. Check: the owner records a licence or vendor for each source, or a source is removed, and `site/terms.html` section 5 is updated to match. Until then the bracketed note in section 5 stays.
 
 ## Phase 1: Content
 
@@ -38,7 +39,7 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] P001 Write `.github/workflows/publish-site.yml`: triggers on `main` when `site/**` changes and on manual dispatch; uses OIDC with the role from I002; runs in the `site-publish` environment; runs `aws s3 sync site/ s3://<bucket> --delete` and a CloudFront invalidation for `/*`. Covers FR-011.
 - [ ] P002 Create the `site-publish` GitHub environment with the owner as required reviewer, and set the role ARN, bucket and distribution as environment variables. Covers FR-011. Depends on: I005.
 - [ ] P003 Add a workflow test: a dry run (`aws s3 sync --dryrun`) on a pull request, with no upload. Check: the dry-run lists the four files only.
-- [ ] P004 Run the publish workflow from `main` after the owner approves the environment. Check: the run succeeds and each uploaded file matches its local SHA-256 hash.
+- [ ] P004 Run the publish workflow from `main` after the owner approves the environment. Check: the run succeeds and each uploaded file matches its local SHA-256 hash. Depends on: D005.
 
 ## Phase 5: Verification
 
@@ -52,9 +53,9 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] S001 Prepare the Claude connector submission: listing copy, icon, support contact, documentation URL and privacy policy URL, using the public URLs from V004. Confirm with the owner before submitting. Covers acceptance check 4.
 - [ ] S002 Prepare the ChatGPT plugin submission: plugin ZIP with `mcp.json` and `plugin.json`, five positive and three negative test cases, the video walkthrough, release notes, and a reviewer test account with a paid or sandbox entitlement. Confirm with the owner before submitting. Depends on: D002, the access service on live billing decision.
 - [ ] S003 Confirm the reviewer test account works from outside the company network, without MFA. Covers the ChatGPT rejection reason on sign-in.
-- [ ] S004 Submit each listing only after the owner approves it. Record the submission date and status in this file.
+- [ ] S004 Submit each listing only after the owner approves it. Record the submission date and status in this file. Depends on: D005.
 
 ## Open items
 
 - Live billing and the live Stripe switch are outside this spec. S002 depends on that decision.
-- TradingView data licensing must be confirmed before the listing goes live. It is not a task here, but it blocks S004.
+- Market data licensing is tracked as D005 and blocks P004 and S004.
