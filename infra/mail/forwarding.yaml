@@ -19,17 +19,13 @@ Parameters:
     Default: PassThrough
     Description: Nonproduction tracing opt-in. Production always traces (TracingActive).
   MailDomainName:
-    Type: String
-    Default: chartivex.market
-    AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/dns/public-zone-name
+    Description: Apex brand domain, published by infra/access/dns.yaml next to the zone ID. Not /mcp/access/domain-name, which is the access API host. The MX and DKIM records are created in this zone, so the name must match it.
   HostedZoneId:
     Type: AWS::SSM::Parameter::Value<String>
     Default: /mcp/dns/public-zone-id
     Description: Public hosted zone ID for the brand domain, published by infra/access/dns.yaml.
-  MailboxAddresses:
-    Type: CommaDelimitedList
-    Default: support@chartivex.market,privacy@chartivex.market
-    Description: Addresses that accept mail. SES rejects mail to any other address on the domain.
   ForwardToAddress:
     Type: String
     AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
@@ -312,7 +308,9 @@ Resources:
         Enabled: true
         ScanEnabled: true
         TlsPolicy: Optional
-        Recipients: !Ref 'MailboxAddresses'
+        Recipients:
+        - !Sub 'support@${MailDomainName}'
+        - !Sub 'privacy@${MailDomainName}'
         Actions:
         - S3Action:
             BucketName: !Ref 'MailBucket'
