@@ -231,6 +231,30 @@ before deploying anywhere else:
 Do not copy another account's stack outputs, parameter names or secrets. Each account
 records its own.
 
+## 8. Public site publishing (spec 004)
+
+Stack `mcp-site` (`infra/site/site.yaml`, `ca-central-1`) hosts the four public pages
+(`site/`) through a private S3 bucket and a CloudFront distribution. Its outputs are not
+secrets:
+
+| Name | Where it goes | Value (account 503098479806, as of 2026-12-08) |
+|---|---|---|
+| `SITE_BUCKET` | variable | `mcp-site-sitebucket-bk2x0ibl9ci8` |
+| `SITE_DISTRIBUTION_ID` | variable | `EALOD22U1K6MM` |
+| `SITE_PUBLISH_ROLE_ARN` | variable | `arn:aws:iam::503098479806:role/mcp-site-SitePublisherRole-8btbgfiYPyqD` |
+| `AWS_REGION` | variable | `ca-central-1` |
+
+Set these as variables on the `site-publish` GitHub environment, which needs the owner
+as required reviewer and is restricted to `main`. They are variables, not secrets.
+
+Publishing: a push to `main` that changes `site/` or `.github/workflows/publish-site.yml`
+runs `verify-pages` (exactly the four pages, no `[` in any page), then waits for approval
+on `site-publish` before it syncs the bucket and invalidates CloudFront. Check the
+published pages after each run.
+
+Rollback: re-run the publish workflow from an earlier commit on `main` (with approval),
+or revert the commit on `main` and approve the new run.
+
 ## Related documents
 
 - [Manual steps](manual-steps.md): the list of tasks a person does by hand, with status.

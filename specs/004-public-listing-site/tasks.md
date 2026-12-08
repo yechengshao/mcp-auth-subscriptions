@@ -39,12 +39,12 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] I002 Add the least-privilege deployment role to the template, allowing `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket` on the bucket, and `cloudfront:CreateInvalidation` on the distribution only. Trust only the repository's `site-publish` environment through OIDC. Covers FR-012. Depends on: I001.
 - [ ] I003 Validate the template with `cfn-lint` (or the AWS validation call) and review the output. Check: zero errors.
 - [ ] I004 Create a change set for `site` in `ca-central-1`, review it, and deploy only after owner approval. Check: stack reaches `CREATE_COMPLETE` and the ACM certificate status is `ISSUED`. Depends on: I003, D001.
-- [ ] I005 Record the stack outputs (bucket name, distribution ID, role ARN) in this file. The bucket and distribution IDs are not secrets. Do not record any key or token.
+- [x] I005 Record the stack outputs (bucket name, distribution ID, role ARN) in this file. Recorded 2026-12-08 from stack `mcp-site`: bucket `mcp-site-sitebucket-bk2x0ibl9ci8`, distribution `EALOD22U1K6MM`, role `arn:aws:iam::503098479806:role/mcp-site-SitePublisherRole-8btbgfiYPyqD`. Also in `docs/runbook.md` section 8. The bucket and distribution IDs are not secrets. Do not record any key or token.
 
 ## Phase 4: Publication
 
 - [ ] P001 Write `.github/workflows/publish-site.yml`: triggers on `main` when `site/**` changes and on manual dispatch; uses OIDC with the role from I002; runs in the `site-publish` environment; runs `aws s3 sync site/ s3://<bucket> --delete` and a CloudFront invalidation for `/*`. Covers FR-011.
-- [ ] P002 Create the `site-publish` GitHub environment with the owner as required reviewer, and set the role ARN, bucket and distribution as environment variables. Covers FR-011. Depends on: I005.
+- [x] P002 Create the `site-publish` GitHub environment with the owner as required reviewer, and set the role ARN, bucket and distribution as environment variables. Covers FR-011. Depends on: I005. Environment created by the owner, with the variables set, 2026-12-08. Values and procedure in `docs/runbook.md` section 8.
 - [ ] P003 Add a workflow test: a dry run (`aws s3 sync --dryrun`) on a pull request, with no upload. Check: the dry-run lists the four files only.
 - [ ] P004 Run the publish workflow from `main` after the owner approves the environment. Check: the run succeeds and each uploaded file matches its local SHA-256 hash. Depends on: D005.
 
