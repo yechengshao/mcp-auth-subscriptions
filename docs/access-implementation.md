@@ -101,14 +101,13 @@ sam deploy --template-file /tmp/authorizer-packaged.json --stack-name 'mcp-autho
 ```
 
 Provide FunctionName, Environment and ReleaseId. The template creates its own telemetry policy,
-scoped to the `/aws/lambda/<FunctionName>` log streams, and reads no observability output. The
-observability stack creates that log group, so a new environment deploys observability first. When
-updating an environment that still holds the older policies, deploy this stack first so it detaches
-them; observability can then remove them. `ReleaseId` sets `MCP_RELEASE`; use a new value for each
+scoped to the `/aws/lambda/<FunctionName>` log streams, and publishes its function name to
+`/mcp/<env>/authorizer/function-name`. The observability stack reads that name to create the log
+group, so it deploys after this stack. `ReleaseId` sets `MCP_RELEASE`; use a new value for each
 release. SAM publishes a new Lambda version when the bundled code changes and moves the
 `live` alias to it. The template takes no artifact location or hash inputs. The deployment
 identity needs write access to the release prefix for `sam package` and the permissions
-`sam deploy` requires; the Lambda execution role needs no artifact access. The function name must match the log group observability creates. `TracingMode` is an optional
+`sam deploy` requires; the Lambda execution role needs no artifact access. The published name keeps the observability log group and this function on the same name. `TracingMode` is an optional
 nonproduction opt-in (default PassThrough); production always traces. Do not substitute a
 storage/signing/billing policy. No Function URL exists.
 

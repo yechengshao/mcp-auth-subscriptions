@@ -347,6 +347,14 @@ Resources:
       Tier: Standard
       Value: !Ref 'Alias'
       Description: Billing live alias ARN. Consumers read this parameter instead of receiving the ARN at deploy time.
+  BillingFunctionNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/billing/function-name'
+      Type: String
+      Tier: Standard
+      Value: !Ref 'FunctionName'
+      Description: Billing function name. Observability reads it at deploy time to name the billing log group and the reconcile queue, DLQ and Pipe.
 Outputs:
   BillingFunctionArn:
     Value: !GetAtt 'Function.Arn'

@@ -55,18 +55,16 @@ test('economical profiles retain finite logs and disable nonproduction tracing b
   assert.equal(rule.FixedRate, .01); assert.equal(rule.ReservoirSize, 0);
   assert.ok(JSON.stringify(rule.ResourceARN).includes('${RestApiId}/stages/${StageName}'));
 });
-test('observability creates no function telemetry policies; each runtime template owns its own, and only the gateway policy remains here', () => {
-  for (const name of ['AccessTelemetryPolicy', 'AuthorizerTelemetryPolicy', 'BillingTelemetryPolicy']) assert.equal(template.Resources[name], undefined, name);
-  for (const output of ['AccessTelemetryPolicyArn', 'AuthorizerTelemetryPolicyArn', 'BillingTelemetryPolicyArn', 'LambdaTracingMode']) assert.equal(template.Outputs[output], undefined, output);
-  assert.equal(template.Resources.GatewayTelemetryPolicy?.Type, 'AWS::IAM::ManagedPolicy');
+test('observability creates no telemetry policies; each runtime owns its function policy and the gateway uses its managed logging role', () => {
+  for (const name of ['AccessTelemetryPolicy', 'AuthorizerTelemetryPolicy', 'BillingTelemetryPolicy', 'GatewayTelemetryPolicy']) assert.equal(template.Resources[name], undefined, name);
+  for (const output of ['AccessTelemetryPolicyArn', 'AuthorizerTelemetryPolicyArn', 'BillingTelemetryPolicyArn', 'GatewayTelemetryPolicyArn', 'LambdaTracingMode']) assert.equal(template.Outputs[output], undefined, output);
 });
 test('gateway fragment disables body tracing and detailed metrics without owning the stage/account', () => {
   const format = template.Outputs.GatewayAccessFormat!.Value as string;
   const stage = gatewayStageSettings('LOG_ARN', format, true);
   assert.deepEqual(stage.MethodSettings, [{ ResourcePath: '/*', HttpMethod: '*', DataTraceEnabled: false, LoggingLevel: 'ERROR', MetricsEnabled: false }]);
   for (const forbidden of ['Authorization','Cookie','queryString','identity','authorizer','integrationErrorMessage']) assert.ok(!format.includes(forbidden));
-  const policy = JSON.stringify(template.Resources.GatewayTelemetryPolicy);
-  assert.ok(policy.includes('API-Gateway-Execution-Logs_')); assert.ok(policy.includes('/access'));
+  assert.equal(template.Resources.GatewayExecutionLogGroup?.Type, 'AWS::Logs::LogGroup');
 });
 test('native alarms use fixed dimensions, supplied thresholds and a single shared dashboard', () => {
   for (const alarm of Object.values(template.Resources).filter(r => r.Type === 'AWS::CloudWatch::Alarm')) {

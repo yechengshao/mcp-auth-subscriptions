@@ -49,39 +49,27 @@ Parameters:
   RestApiId:
     Type: AWS::SSM::Parameter::Value<String>
     Default: /mcp/test/access-api/rest-api-id
-  RestApiName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_. -]{1,128}$
   StageName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access-api/stage
   AccessFunctionName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/function-name
   AuthorizerFunctionName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/authorizer/function-name
   BillingFunctionName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
-  BillingQueueName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
-  BillingDlqName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
-  BillingPipeName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/billing/function-name
   AccessTableName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/access/state-table-name
   BillingTableName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/billing/state-table-name
   EntitlementTableName:
-    Type: String
-    AllowedPattern: ^[A-Za-z0-9_.-]{1,128}$
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /mcp/test/billing/entitlements-table-name
   ErrorThreshold:
     Type: Number
     MinValue: 1
@@ -159,30 +147,6 @@ Resources:
         Value: mcp-auth-subscriptions
       - Key: Environment
         Value: !Ref 'Environment'
-  GatewayTelemetryPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: Attach to the existing gateway role; no business-data rights
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Effect: Allow
-          Action:
-          - logs:CreateLogStream
-          - logs:PutLogEvents
-          Resource:
-          - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apigateway/mcp-access-${StageName}/access:log-stream:*'
-          - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:API-Gateway-Execution-Logs_${RestApiId}/${StageName}:log-stream:*'
-        - Effect: Allow
-          Action:
-          - logs:DescribeLogStreams
-          Resource:
-          - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apigateway/mcp-access-${StageName}/access'
-          - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:API-Gateway-Execution-Logs_${RestApiId}/${StageName}'
-        - Effect: Allow
-          Action:
-          - logs:DescribeLogGroups
-          Resource: '*'
   GatewayExecutionLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
@@ -297,7 +261,7 @@ Resources:
             MetricName: 5XXError
             Dimensions:
             - Name: ApiName
-              Value: !Ref 'RestApiName'
+              Value: !Sub 'mcp-access-${StageName}'
             - Name: Stage
               Value: !Ref 'StageName'
           Period: !Ref 'MetricPeriodSeconds'
@@ -321,7 +285,7 @@ Resources:
             MetricName: ApproximateNumberOfMessagesVisible
             Dimensions:
             - Name: QueueName
-              Value: !Ref 'BillingDlqName'
+              Value: !Sub '${BillingFunctionName}-reconcile-dlq'
           Period: !Ref 'MetricPeriodSeconds'
           Stat: Maximum
       Threshold: !Ref 'ErrorThreshold'
@@ -343,7 +307,7 @@ Resources:
             MetricName: ApproximateAgeOfOldestMessage
             Dimensions:
             - Name: QueueName
-              Value: !Ref 'BillingQueueName'
+              Value: !Sub '${BillingFunctionName}-reconcile'
           Period: !Ref 'MetricPeriodSeconds'
           Stat: Maximum
       Threshold: !Ref 'QueueAgeThreshold'
@@ -389,7 +353,7 @@ Resources:
             MetricName: ExecutionFailed
             Dimensions:
             - Name: PipeName
-              Value: !Ref 'BillingPipeName'
+              Value: !Sub '${BillingFunctionName}-reconcile'
           Period: !Ref 'MetricPeriodSeconds'
           Stat: Sum
       Threshold: !Ref 'PipeFailureThreshold'
@@ -524,7 +488,7 @@ Resources:
     Type: AWS::CloudWatch::Dashboard
     Condition: Production
     Properties:
-      DashboardBody: !Sub '{"widgets":[{"type":"metric","width":12,"height":6,"properties":{"title":"Lambda errors","region":"${AWS::Region}","view":"timeSeries","stat":"Sum","period":60,"metrics":[["AWS/Lambda","Errors","FunctionName","${AccessFunctionName}"],["AWS/Lambda","Errors","FunctionName","${AuthorizerFunctionName}"],["AWS/Lambda","Errors","FunctionName","${BillingFunctionName}"]]}},{"type":"metric","width":12,"height":6,"properties":{"title":"Lambda duration","region":"${AWS::Region}","view":"timeSeries","stat":"p95","period":60,"metrics":[["AWS/Lambda","Duration","FunctionName","${AccessFunctionName}"],["AWS/Lambda","Duration","FunctionName","${AuthorizerFunctionName}"],["AWS/Lambda","Duration","FunctionName","${BillingFunctionName}"]]}},{"type":"metric","width":12,"height":6,"properties":{"title":"Billing backlog","region":"${AWS::Region}","view":"timeSeries","stat":"Maximum","period":60,"metrics":[["AWS/SQS","ApproximateAgeOfOldestMessage","QueueName","${BillingQueueName}"],["MCP/Operations","BillingReconcileDueAgeSeconds","service","billing","environment","${Environment}"]]}}]}'
+      DashboardBody: !Sub '{"widgets":[{"type":"metric","width":12,"height":6,"properties":{"title":"Lambda errors","region":"${AWS::Region}","view":"timeSeries","stat":"Sum","period":60,"metrics":[["AWS/Lambda","Errors","FunctionName","${AccessFunctionName}"],["AWS/Lambda","Errors","FunctionName","${AuthorizerFunctionName}"],["AWS/Lambda","Errors","FunctionName","${BillingFunctionName}"]]}},{"type":"metric","width":12,"height":6,"properties":{"title":"Lambda duration","region":"${AWS::Region}","view":"timeSeries","stat":"p95","period":60,"metrics":[["AWS/Lambda","Duration","FunctionName","${AccessFunctionName}"],["AWS/Lambda","Duration","FunctionName","${AuthorizerFunctionName}"],["AWS/Lambda","Duration","FunctionName","${BillingFunctionName}"]]}},{"type":"metric","width":12,"height":6,"properties":{"title":"Billing backlog","region":"${AWS::Region}","view":"timeSeries","stat":"Maximum","period":60,"metrics":[["AWS/SQS","ApproximateAgeOfOldestMessage","QueueName","${BillingFunctionName}-reconcile"],["MCP/Operations","BillingReconcileDueAgeSeconds","service","billing","environment","${Environment}"]]}}]}'
 Outputs:
   AccessLogGroupArn:
     Value: !GetAtt 'AccessLogGroup.Arn'
@@ -532,8 +496,6 @@ Outputs:
     Value: !GetAtt 'AuthorizerLogGroup.Arn'
   BillingLogGroupArn:
     Value: !GetAtt 'BillingLogGroup.Arn'
-  GatewayTelemetryPolicyArn:
-    Value: !Ref 'GatewayTelemetryPolicy'
   GatewayExecutionLogGroupArn:
     Value: !GetAtt 'GatewayExecutionLogGroup.Arn'
   GatewayAccessFormat:

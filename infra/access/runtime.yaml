@@ -207,6 +207,14 @@ Resources:
       Tier: Standard
       Value: !Ref 'Alias'
       Description: Access live alias ARN. Read by consumers at runtime.
+  AccessFunctionNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/access/function-name'
+      Type: String
+      Tier: Standard
+      Value: !Ref 'FunctionName'
+      Description: Access function name. Observability reads it at deploy time to name the access log group.
 Outputs:
   AccessAliasArn:
     Value: !Ref 'Alias'

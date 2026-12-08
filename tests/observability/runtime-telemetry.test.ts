@@ -63,3 +63,50 @@ test('the gateway stage traces in production by derivation, with TracingEnabled 
   ] });
   assert.deepEqual(gateway.Resources.Stage.Properties.TracingEnabled, { 'Fn::If': ['TracingActive', true, false] });
 });
+
+test('the gateway logs through the API Gateway managed logging role it creates, not an observability policy', () => {
+  const gateway = load('infra/access/gateway.yaml');
+  assert.deepEqual(gateway.Resources.ApiGatewayCloudWatchRole.Properties.ManagedPolicyArns, [
+    { 'Fn::Sub': 'arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs' },
+  ]);
+});
+
+test('observability reads its names from SSM that owners publish and takes no names as deploy inputs', () => {
+  const observability = load('infra/observability/template.yaml');
+  const published: Record<string, string> = {
+    StageName: '/mcp/test/access-api/stage',
+    AccessFunctionName: '/mcp/test/access/function-name',
+    AuthorizerFunctionName: '/mcp/test/authorizer/function-name',
+    BillingFunctionName: '/mcp/test/billing/function-name',
+    AccessTableName: '/mcp/test/access/state-table-name',
+    BillingTableName: '/mcp/test/billing/state-table-name',
+    EntitlementTableName: '/mcp/test/billing/entitlements-table-name',
+  };
+  for (const [name, path] of Object.entries(published)) {
+    assert.deepEqual(observability.Parameters[name], { Type: 'AWS::SSM::Parameter::Value<String>', Default: path }, name);
+  }
+  for (const removed of ['RestApiName', 'BillingQueueName', 'BillingDlqName', 'BillingPipeName']) {
+    assert.equal(observability.Parameters[removed], undefined, removed);
+  }
+});
+
+test('each runtime publishes the function name that observability reads', () => {
+  const publishers: Array<[string, string, string]> = [
+    ['infra/access/runtime.yaml', 'AccessFunctionNameParameter', '/mcp/${Environment}/access/function-name'],
+    ['infra/access/authorizer.yaml', 'AuthorizerFunctionNameParameter', '/mcp/${Environment}/authorizer/function-name'],
+    ['infra/billing/runtime.yaml', 'BillingFunctionNameParameter', '/mcp/${Environment}/billing/function-name'],
+  ];
+  for (const [file, name, path] of publishers) {
+    const resource = load(file).Resources[name];
+    assert.equal(resource?.Type, 'AWS::SSM::Parameter', file);
+    assert.deepEqual(resource.Properties.Name, { 'Fn::Sub': path }, file);
+    assert.deepEqual(resource.Properties.Value, { Ref: 'FunctionName' }, file);
+  }
+});
+
+test('billing queue, DLQ and Pipe names follow the rule observability derives its dashboard and alarm names from', () => {
+  const billing = load('infra/billing/runtime.yaml');
+  assert.deepEqual(billing.Resources.Queue.Properties.QueueName, { 'Fn::Sub': '${FunctionName}-reconcile' });
+  assert.deepEqual(billing.Resources.DeadLetterQueue.Properties.QueueName, { 'Fn::Sub': '${FunctionName}-reconcile-dlq' });
+  assert.deepEqual(billing.Resources.Pipe.Properties.Name, { 'Fn::Sub': '${FunctionName}-reconcile' });
+});

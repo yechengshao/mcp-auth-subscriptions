@@ -93,15 +93,15 @@ repair records promptly. Unknown Checkout POST outcomes reuse the same provider
 idempotency key; after 23 hours without saved linkage they require repair rather
 than a blind new POST.
 
-## 4. Prepare monitoring before the runtime
+## 4. Prepare monitoring after the runtime and gateway
 
 Use `infra/observability/template.yaml` and its README to create the finite log
-groups, gateway telemetry and economical alarms/dashboard. The billing runtime creates its own
-telemetry policy. Its configured
-BillingFunctionName must match FunctionName here. Queue and Pipe names are FunctionName + `-reconcile`; the DLQ name is FunctionName + `-reconcile-dlq`, so monitoring can be configured before the runtime without circular stack imports. Deploy it before the runtime on a new environment so the log group exists before the first
-invoke. The runtime reads no output from this stack. When updating an environment that still holds
-the older per-function policies, deploy the runtime first so it detaches them, then deploy this
-stack. Production always traces; `TracingMode` is an optional nonproduction opt-in (default
+groups, economical alarms and dashboard. It reads the billing function name that the runtime
+publishes to `/mcp/<env>/billing/function-name`, and the stage and table names that the gateway and
+storage stacks publish. The queue, DLQ and Pipe names are derived from FunctionName (`-reconcile`
+and `-reconcile-dlq`), so deploy this stack after the billing runtime, the storage stack and the
+gateway. The runtime detaches the older per-function policies, so deploy it before this stack when
+retiring them. Production always traces; `TracingMode` is an optional nonproduction opt-in (default
 PassThrough), and native sampling is validated in AWS. No
 OpenTelemetry/X-Ray SDK, exporter, collector or monitoring function is required.
 

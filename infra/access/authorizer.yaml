@@ -98,6 +98,14 @@ Resources:
       Tier: Standard
       Value: !Ref 'FunctionAliaslive'
       Description: Authorizer live alias ARN. Read by consumers at runtime.
+  AuthorizerFunctionNameParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/mcp/${Environment}/authorizer/function-name'
+      Type: String
+      Tier: Standard
+      Value: !Ref 'FunctionName'
+      Description: Authorizer function name. Observability reads it at deploy time to name the authorizer log group.
 Outputs:
   AuthorizerAliasArn:
     Value: !Ref 'FunctionAliaslive'
