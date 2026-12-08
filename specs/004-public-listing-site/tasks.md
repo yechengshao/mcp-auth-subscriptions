@@ -25,8 +25,8 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] C002 Replace the placeholder support and privacy addresses with a dedicated forwarding address, or confirm shaoyecheng@gmail.com is acceptable as public contact. Covers FR-003 and FR-007. Depends on: D001.
 - [ ] C003 Verify the privacy policy against live tool responses. Run a sample of tool calls through the access endpoint and confirm no email, session, trace or request identifier is returned. Record the result in this file. Covers FR-004.
 - [ ] C004 Confirm the Claude and ChatGPT menu paths on `support.html` against the current client releases, and update the steps. Covers FR-007.
-- [ ] C005 Check that home and terms pages name the independence notice correctly and that no page implies a partnership with TradingView, Anthropic or OpenAI. Covers FR-006.
-- [ ] C006 Test the four pages in light and dark modes and at phone width (16px gutter, no horizontal scroll), using a headless browser screenshot at deviceScaleFactor 2. Covers FR-009.
+- [x] C005 Check that home and terms pages name the independence notice correctly and that no page implies a partnership with TradingView, Anthropic or OpenAI. Covers FR-006. Checked 2026-12-08: the terms page named only TradingView, so it now names Anthropic and OpenAI too. Home page already named all three. No page implies a partnership.
+- [x] C006 Test the four pages in light and dark modes and at phone width (16px gutter, no horizontal scroll), using a headless browser screenshot at deviceScaleFactor 2. Covers FR-009. Checked 2026-12-08 with Playwright (local files, no network): 16 layout, colour and console checks passed (phone 375px and desktop 1280px, light and dark), with no horizontal scroll, 16px gutters, no console errors and no external requests. Phone-width screenshots at deviceScaleFactor 2 are in `/tmp/claude-0/-home-user/469dc13a-ca5f-5fd9-8677-cff32676aeca/scratchpad/c006/dsf2/` (not committed).
 
 ## Phase 2: Review
 
@@ -55,7 +55,7 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 - [ ] V003 Confirm the privacy and terms URLs load and the support email link works. Covers acceptance check 1 in spec 004.
 - [ ] V004 Record the four public URLs in this file for use in the directory forms. Depends on: V001–V003.
 
-## Phase 6: Listing submission
+## Phase 6: Listing submission (skipped at owner request, 2026-12-08)
 
 - [ ] S001 Prepare the Claude connector submission: listing copy, icon, support contact, documentation URL and privacy policy URL, using the public URLs from V004. Confirm with the owner before submitting. Covers acceptance check 4.
 - [ ] S002 Prepare the ChatGPT plugin submission: plugin ZIP with `mcp.json` and `plugin.json`, five positive and three negative test cases, the video walkthrough, release notes, and a reviewer test account with a paid or sandbox entitlement. Confirm with the owner before submitting. Depends on: D002, the access service on live billing decision.
