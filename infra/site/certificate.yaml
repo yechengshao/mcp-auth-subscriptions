@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: ACM certificate for the public Chartivex site. CloudFront reads certificates only from us-east-1, so deploy this template in us-east-1 before infra/site/site.yaml. DNS validation uses the public zone that infra/access/dns.yaml owns.
+Parameters:
+  SiteDomainName:
+    Type: String
+    Default: chartivex.market
+    AllowedPattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
+    Description: Public host name of the site. Must be the registered apex domain.
+  HostedZoneId:
+    Type: String
+    AllowedPattern: '^Z[A-Z0-9]{5,32}$'
+    Description: Public hosted zone ID for SiteDomainName. Pass the value of /mcp/dns/public-zone-id from ca-central-1; SSM parameters are regional, so this stack cannot read it in us-east-1.
+Resources:
+  SiteCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref SiteDomainName
+      ValidationMethod: DNS
+      DomainValidationOptions:
+      - DomainName: !Ref SiteDomainName
+        HostedZoneId: !Ref HostedZoneId
+Outputs:
+  CertificateArn:
+    Description: Pass this to infra/site/site.yaml as CertificateArn.
+    Value: !Ref SiteCertificate

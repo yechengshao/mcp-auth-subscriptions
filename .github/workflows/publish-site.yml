@@ -1,0 +1,104 @@
+name: Publish public site
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - '.github/workflows/publish-site.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - '.github/workflows/publish-site.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+jobs:
+  verify-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require exactly the four public pages
+        run: |
+          expected='index.html privacy.html support.html terms.html'
+          actual=$(cd site && ls -1 | sort | tr '\n' ' ' | sed 's/ $//')
+          if [ "$actual" != "$expected" ]; then
+            echo "site/ must contain exactly: $expected"
+            echo "found: $actual"
+            exit 1
+          fi
+          echo "site/ contains the four pages"
+      - name: Refuse bracketed placeholders (FR-008)
+        run: |
+          if grep -rn '\[' site/; then
+            echo "placeholder text remains in site/; finish the content before publishing"
+            exit 1
+          fi
+          echo "no bracketed placeholders"
+
+  publish:
+    needs: verify-pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: site-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate publication configuration
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+          SITE_DISTRIBUTION_ID: ${{ vars.SITE_DISTRIBUTION_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          PUBLISH_ROLE_ARN: ${{ vars.SITE_PUBLISH_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SITE_BUCKET" ] || [ -z "$SITE_DISTRIBUTION_ID" ] || [ -z "$AWS_REGION" ] || [ -z "$PUBLISH_ROLE_ARN" ]; then
+            echo "missing_site_publication_configuration"; exit 1
+          fi
+          if ! [[ "$SITE_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then echo "invalid_site_bucket"; exit 1; fi
+          if ! [[ "$SITE_DISTRIBUTION_ID" =~ ^[A-Z0-9]{8,20}$ ]]; then echo "invalid_distribution_id"; exit 1; fi
+          if ! [[ "$AWS_REGION" =~ ^[a-z0-9-]+$ ]]; then echo "invalid_aws_region"; exit 1; fi
+          if ! [[ "$PUBLISH_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$ ]]; then echo "invalid_publish_role"; exit 1; fi
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SITE_PUBLISH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Upload each page and verify its SHA-256
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+        run: |
+          set -euo pipefail
+          for page in index.html privacy.html support.html terms.html; do
+            local_sha=$(openssl dgst -sha256 -binary "site/$page" | base64)
+            remote_sha=$(aws s3api put-object --bucket "$SITE_BUCKET" --key "$page" \
+              --body "site/$page" --content-type 'text/html; charset=utf-8' \
+              --checksum-algorithm SHA256 --query ChecksumSHA256 --output text)
+            if [ "$local_sha" != "$remote_sha" ]; then
+              echo "checksum mismatch for $page"; exit 1
+            fi
+            echo "published $page"
+          done
+      - name: Remove objects that are not in site/
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+        run: |
+          set -euo pipefail
+          keys=$(aws s3api list-objects-v2 --bucket "$SITE_BUCKET" --query 'Contents[].Key' --output text)
+          if [ "$keys" = "None" ]; then keys=""; fi
+          for key in $keys; do
+            case "$key" in
+              index.html|privacy.html|support.html|terms.html) ;;
+              *) aws s3api delete-object --bucket "$SITE_BUCKET" --key "$key"; echo "removed $key" ;;
+            esac
+          done
+      - name: Invalidate the CloudFront cache
+        env:
+          SITE_DISTRIBUTION_ID: ${{ vars.SITE_DISTRIBUTION_ID }}
+        run: |
+          set -euo pipefail
+          aws cloudfront create-invalidation --distribution-id "$SITE_DISTRIBUTION_ID" --paths '/*' --query 'Invalidation.Id' --output text
