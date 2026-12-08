@@ -9,6 +9,7 @@ Dated decisions and local evidence for [spec 005](spec.md). Requirements live in
 - **2026-12-07, design decision**: no `revokeSubject`. Revoking token families would not end already-issued access JWTs, and refresh already re-checks billing eligibility, so a family revoke adds no protection. Access JWTs stay valid to `exp`, as [002 authorization](../002-authentication-api-access/contracts/authorization.md) states.
 - **2026-12-07, design decision**: billing alias ARNs are read from SSM and must match the convention ARN. This check detects drift. It does not allow renaming a function.
 - **2026-12-08, design decision**: the admin log group and telemetry policy live in `infra/admin/runtime.yaml`, not in the observability stack. The admin service deploys without the observability stack and without its outputs.
+- **2026-12-08, design decision**: admin reads the access Cognito issuer from SSM at runtime. Its deploy inputs are `Environment`, `ReleaseId` and `TracingMode`, and production always traces. The use case is in `admin/revoke-user.ts`, separate from the AWS adapters in `admin/handler.ts`.
 
 ## Local evidence (not deployed)
 

@@ -16,7 +16,7 @@ Operators need one native action that ends a subscriber's paid access and login.
 ## Requirements
 
 - **AR-001**: The admin service exposes one operation now, `revokeUser`. Adding an operation requires an amendment to this spec.
-- **AR-002**: `revokeUser` requires the environment, the configured Cognito issuer, a subject, a reason of 3 to 200 characters and an operator identifier. Invalid requests are refused before any downstream call.
+- **AR-002**: `revokeUser` requires the environment, the access-published Cognito issuer, a subject, a reason of 3 to 200 characters and an operator identifier. Invalid requests are refused before any downstream call.
 - **AR-003**: The order is fixed. Billing ends the entitlement first, because billing is authoritative. Access then disables the Cognito user and ends their sessions. If billing refuses, Cognito is not changed.
 - **AR-004**: Every step is safe to repeat. A repeated run returns the same outcome without duplicate billing decisions.
 - **AR-005**: The admin service holds no Cognito or DynamoDB permissions. It reaches billing and access only through their live aliases.

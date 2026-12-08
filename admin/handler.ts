@@ -1,49 +1,15 @@
-import { randomUUID } from 'node:crypto';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { createTtlCache } from '../contracts/ttl-cache.js';
 import { configFromEnvironment } from '../observability/config.js';
 import { Telemetry } from '../observability/telemetry.js';
+import { revokeUser, type RevocationPorts, type RevocationRequest } from './revoke-user.js';
 
 /**
- * Admin service: operator actions. Invoked natively (IAM-restricted to operators), never through the public gateway.
- * It only orchestrates: billing ends the entitlement, then the access service disables the Cognito user.
+ * Admin adapters and composition. The revocation decision lives in revoke-user.ts; this module only reads
+ * published configuration (alias ARNs and the access issuer) and invokes the downstream aliases.
  * It holds no Cognito or DynamoDB permissions of its own, and it never logs the operator's free-text reason.
- * Existing access tokens last until they expire (up to the access token TTL), because access tokens are self-contained JWTs.
  */
-export interface RevocationConfig { environment: string; issuer: string }
-export interface RevocationRequest {
-  schema_version: 1; operation: 'revokeUser'; environment: string; correlation_id?: string;
-  identity: { issuer: string; subject: string }; input: { reason: string; operator: string };
-}
-export interface RevocationPorts {
-  revokeEntitlement(payload: Record<string, unknown>): Promise<{ outcome?: string; payload?: { outcome_detail?: string } }>;
-  disableUser(payload: Record<string, unknown>): Promise<{ outcome?: string }>;
-}
-
-const identifier = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
-
-export async function revokeUser(config: RevocationConfig, request: RevocationRequest, ports: RevocationPorts) {
-  if (request.operation !== 'revokeUser' || request.environment !== config.environment) throw new Error('invalid_revocation_request');
-  if (request.identity?.issuer !== config.issuer || !identifier.test(request.identity.subject ?? '')) throw new Error('invalid_identity');
-  if (!identifier.test(request.input?.operator ?? '') || typeof request.input.reason !== 'string' ||
-      request.input.reason.length < 3 || request.input.reason.length > 200) throw new Error('invalid_reason_or_operator');
-  const correlationId = request.correlation_id ?? randomUUID();
-  const billing = await ports.revokeEntitlement({ schema_version: 1, operation: 'revokeEntitlement', environment: config.environment,
-    correlation_id: correlationId, idempotency_key: correlationId, identity: request.identity,
-    input: { reason: request.input.reason, operator: request.input.operator } });
-  if (billing.outcome !== 'ok') return { outcome: 'billing_refused', billing_outcome: billing.outcome ?? 'unknown', correlation_id: correlationId };
-  const access = await ports.disableUser({ schema_version: 1, operation: 'disableUser', environment: config.environment,
-    correlation_id: correlationId, identity: request.identity, input: { reason: request.input.reason, operator: request.input.operator } });
-  if (access.outcome === 'cognito_user_not_found') {
-    return { outcome: 'cognito_user_not_found', billing_detail: billing.payload?.outcome_detail, correlation_id: correlationId };
-  }
-  if (access.outcome !== 'disabled') {
-    return { outcome: 'access_refused', access_outcome: access.outcome ?? 'unknown', billing_detail: billing.payload?.outcome_detail, correlation_id: correlationId };
-  }
-  return { outcome: 'revoked', billing_detail: billing.payload?.outcome_detail, correlation_id: correlationId };
-}
-
 export type Service = 'billing' | 'access';
 export interface AliasTargets { billing: string; access: string }
 export interface AliasSource { read(parameterName: string): Promise<string | undefined> }
@@ -51,7 +17,8 @@ export interface AliasSource { read(parameterName: string): Promise<string | und
 const environmentPattern = /^(development|test|production)$/;
 const regionPattern = /^[a-z]{2}(-[a-z]+)+-\d$/;
 const accountPattern = /^[0-9]{12}$/;
-const aliasCacheMilliseconds = 300_000;
+const issuerPattern = /^https:\/\/cognito-idp\.[a-z0-9-]+\.amazonaws\.com\/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+$/;
+const cacheMilliseconds = 300_000;
 
 /** The only alias a service may publish: its own function, in this account and region, on the live alias. */
 export function expectedAlias(service: Service, environment: string, region: string, accountId: string): string {
@@ -73,7 +40,15 @@ export function aliasTargetsLoader(environment: string, region: string, accountI
   return createTtlCache(async () => ({
     billing: await resolveAlias(source, 'billing', environment, region, accountId),
     access: await resolveAlias(source, 'access', environment, region, accountId),
-  }), { ttlMs: aliasCacheMilliseconds });
+  }), { ttlMs: cacheMilliseconds });
+}
+
+/** The access stack publishes the Cognito issuer; admin reads it at runtime instead of taking it as a deploy input. */
+export async function resolveIssuer(source: AliasSource, environment: string): Promise<string> {
+  if (!environmentPattern.test(environment)) throw new Error('invalid_alias_context');
+  const value = await source.read(`/mcp/${environment}/access/cognito-issuer`);
+  if (!value || !issuerPattern.test(value)) throw new Error('invalid_issuer_parameter');
+  return value;
 }
 
 async function invokeAlias(lambda: LambdaClient, aliasArn: string, payload: Record<string, unknown>) {
@@ -83,26 +58,44 @@ async function invokeAlias(lambda: LambdaClient, aliasArn: string, payload: Reco
   return JSON.parse(new TextDecoder().decode(invoked.Payload ?? new Uint8Array())) as Record<string, unknown>;
 }
 
-let loader: (() => Promise<AliasTargets>) | undefined;
-let telemetry: Telemetry | undefined;
+export interface AdminDependencies {
+  environment: string; region: string; accountId: string;
+  lambda: LambdaClient; ssm: SSMClient; telemetry: Telemetry;
+}
 
-/** Lambda entry point: wires the real AWS clients from configuration in the function environment. */
+/** Composes one admin handler from its clients. Alias and issuer reads are cached; each downstream call is a timed dependency. */
+export function createAdminHandler(deps: AdminDependencies) {
+  const { environment, region, accountId, lambda, ssm, telemetry } = deps;
+  const source: AliasSource = {
+    read: name => telemetry.dependency('ssm.alias', async () => (await ssm.send(new GetParameterCommand({ Name: name }))).Parameter?.Value),
+  };
+  const loadAliases = aliasTargetsLoader(environment, region, accountId, source);
+  const loadIssuer = createTtlCache(() => resolveIssuer(source, environment), { ttlMs: cacheMilliseconds });
+  return async function revoke(request: RevocationRequest) {
+    const result = await telemetry.observe('admin.revokeUser', { correlationId: request.correlation_id }, async () => {
+      const issuer = await loadIssuer();
+      const ports: RevocationPorts = {
+        revokeEntitlement: payload => telemetry.dependency('lambda.invoke_billing', async () => invokeAlias(lambda, (await loadAliases()).billing, payload)),
+        disableUser: payload => telemetry.dependency('lambda.invoke_access', async () => invokeAlias(lambda, (await loadAliases()).access, payload)),
+      };
+      return revokeUser({ environment, issuer }, request, ports);
+    });
+    telemetry.log('transition', 'admin.revokeUser', result.outcome === 'revoked' ? 'user_revoked' : 'revocation_refused', { reason: result.outcome });
+    return result;
+  };
+}
+
+let revoke: ReturnType<typeof createAdminHandler> | undefined;
+
+/** Lambda entry point: wires the real AWS clients from the function environment, once per execution environment. */
 export async function handler(request: RevocationRequest) {
-  const environment = process.env.MCP_ENVIRONMENT ?? '';
-  const region = process.env.AWS_REGION ?? '';
-  const config: RevocationConfig = { environment, issuer: process.env.ADMIN_ISSUER ?? '' };
-  telemetry ??= new Telemetry(configFromEnvironment('admin', process.env));
-  const observed = telemetry;
-  const lambda = new LambdaClient({ region });
-  const ssm = new SSMClient({ region, maxAttempts: 2 });
-  loader ??= aliasTargetsLoader(environment, region, process.env.ADMIN_ACCOUNT_ID ?? '', {
-    read: name => observed.dependency('ssm.alias', async () => (await ssm.send(new GetParameterCommand({ Name: name }))).Parameter?.Value),
-  });
-  const loadAliases = loader;
-  const result = await observed.observe('admin.revokeUser', { correlationId: request.correlation_id }, () => revokeUser(config, request, {
-    revokeEntitlement: payload => observed.dependency('lambda.invoke_billing', async () => invokeAlias(lambda, (await loadAliases()).billing, payload)),
-    disableUser: payload => observed.dependency('lambda.invoke_access', async () => invokeAlias(lambda, (await loadAliases()).access, payload)),
-  }));
-  observed.log('transition', 'admin.revokeUser', result.outcome === 'revoked' ? 'user_revoked' : 'revocation_refused', { reason: result.outcome });
-  return result;
+  if (!revoke) {
+    const region = process.env.AWS_REGION ?? '';
+    revoke = createAdminHandler({
+      environment: process.env.MCP_ENVIRONMENT ?? '', region, accountId: process.env.ADMIN_ACCOUNT_ID ?? '',
+      lambda: new LambdaClient({ region }), ssm: new SSMClient({ region, maxAttempts: 2 }),
+      telemetry: new Telemetry(configFromEnvironment('admin', process.env)),
+    });
+  }
+  return revoke(request);
 }

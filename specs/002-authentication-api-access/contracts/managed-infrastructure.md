@@ -6,7 +6,7 @@
 |---|---|
 | `infra/access/auth.yaml` | Cognito create/compatible reuse; one AccessState table (transient, grants and binding record groups), selective TTL and exact-key access; access coordinator and signing/JWKS configuration |
 | `infra/access/authorizer.yaml` | Direct REQUEST Lambda on managed Node.js 24.x, ARM64 ZIP package from an immutable versioned S3 artifact; retained version/alias, scoped role/logs and X-Ray configuration; no image/ECR dependency |
-| `infra/admin/runtime.yaml` | Admin function `mcp-admin-<env>` on managed Node.js 24.x ARM64 ZIP; retained version and `live` alias; operator invoke policy; invoke-only role for the billing and access aliases plus alias-parameter reads; its own retained log group `/aws/lambda/mcp-admin-<env>` and telemetry policy; no Cognito, DynamoDB or Stripe permission |
+| `infra/admin/runtime.yaml` | Admin function `mcp-admin-<env>` on managed Node.js 24.x ARM64 ZIP; retained version and `live` alias; operator invoke policy; invoke-only role for the billing and access aliases plus alias and access-issuer parameter reads; its own retained log group `/aws/lambda/mcp-admin-<env>` and telemetry policy; no Cognito, DynamoDB or Stripe permission |
 | `infra/admin/publication.yaml` | Admin release bucket (retained, versioned, private) and publisher role for the `admin-publish` environment, limited to the `admin/` prefix |
 | `admin/` | Admin operation handler (`revokeUser`) and its tests; no business logic of its own |
 | `infra/access/gateway.yaml` | Dedicated REST API, resources/methods/proxy integrations, REQUEST authorizer and all exact alias permissions, deployments/named stage/logs/GatewayResponses, tier usage plans |

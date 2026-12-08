@@ -9,9 +9,6 @@ Parameters:
     - test
     - production
     Default: test
-  CognitoIssuer:
-    Type: String
-    AllowedPattern: 'https://cognito-idp\.[a-z0-9-]+\.amazonaws\.com/[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]+'
   ReleaseId:
     Type: String
     AllowedPattern: '[A-Za-z0-9_.-]{1,96}'
@@ -25,9 +22,13 @@ Conditions:
   Production: !Equals
   - !Ref 'Environment'
   - production
-  TracingActive: !Equals
-  - !Ref 'TracingMode'
-  - Active
+  TracingActive: !Or
+  - !Equals
+    - !Ref 'TracingMode'
+    - Active
+  - !Equals
+    - !Ref 'Environment'
+    - production
 Resources:
   Role:
     Type: AWS::IAM::Role
@@ -56,6 +57,7 @@ Resources:
             Resource:
             - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/billing/alias-arn'
             - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/alias-arn'
+            - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mcp/${Environment}/access/cognito-issuer'
   AdminLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
@@ -112,13 +114,15 @@ Resources:
       - arm64
       MemorySize: 256
       Timeout: 30
-      Tracing: !Ref 'TracingMode'
+      Tracing: !If
+      - TracingActive
+      - Active
+      - PassThrough
       Environment:
         Variables:
           MCP_SERVICE: admin
           MCP_ENVIRONMENT: !Ref 'Environment'
           MCP_RELEASE: !Ref 'ReleaseId'
-          ADMIN_ISSUER: !Ref 'CognitoIssuer'
           ADMIN_ACCOUNT_ID: !Ref 'AWS::AccountId'
   Version:
     Type: AWS::Lambda::Version

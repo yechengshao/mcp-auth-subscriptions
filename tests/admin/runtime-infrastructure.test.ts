@@ -28,7 +28,19 @@ test('admin telemetry policy grants only its own log streams and export-only X-R
   assert.deepEqual(xray.Action, ['xray:PutTraceSegments', 'xray:PutTelemetryRecords']);
   assert.equal(xray.Resource, '*');
   assert.deepEqual(none, { Ref: 'AWS::NoValue' });
-  assert.deepEqual(template.Conditions.TracingActive, { 'Fn::Equals': [{ Ref: 'TracingMode' }, 'Active'] });
+  assert.deepEqual(template.Conditions.TracingActive, { 'Fn::Or': [
+    { 'Fn::Equals': [{ Ref: 'TracingMode' }, 'Active'] },
+    { 'Fn::Equals': [{ Ref: 'Environment' }, 'production'] },
+  ] });
+});
+
+test('admin deploy inputs are only the environment, the release and the nonproduction tracing opt-in; the issuer is read from access at runtime', () => {
+  assert.deepEqual(Object.keys(template.Parameters).sort(), ['Environment', 'ReleaseId', 'TracingMode']);
+  assert.deepEqual(template.Resources.Function.Properties.Tracing, { 'Fn::If': ['TracingActive', 'Active', 'PassThrough'] });
+  const variables = template.Resources.Function.Properties.Environment.Variables;
+  assert.equal(variables.ADMIN_ISSUER, undefined);
+  const ssmResources = JSON.stringify(template.Resources.Role.Properties.Policies[0].PolicyDocument.Statement[1].Resource);
+  assert.equal(ssmResources.includes('/access/cognito-issuer'), true);
 });
 
 test('admin role keeps no Cognito or DynamoDB permissions and reaches only the billing and access aliases', () => {

@@ -55,7 +55,7 @@ Subscriptions are application-owned paid terms under [manual renewal](manual-ren
 
 Billing exposes `revokeEntitlement` for the admin service only ([005 contract](../../005-admin-operations/contracts/revoke-user.md)). It arrives through the IAM-restricted native invoke. Billing skips the subscriber-ownership check for this operation, because the request names the identity it revokes.
 
-- **Input**: `identity`, `correlation_id`, `idempotency_key`, and `input.reason` (3 to 200 characters) with `input.operator`.
+- **Input**: `identity`, `correlation_id`, `idempotency_key`, and `input.reason` (3 to 200 characters) with `input.operator`. The envelope carries `idempotency_key`, but repeats are safe because the entitlement state answers them (`already_disabled`) and the revision checks reject concurrent writes.
 - **Allowed entitlement**: commits three writes with expected revisions. The entitlement becomes `allowed: false` at revision+1. The subscription becomes `state: revoked, revoked: true` at its revision+1. A `HISTORY#<16-digit revision>` row records `allowed: false` with the subscription snapshot.
 - **No change needed**: when no entitlement exists, or `allowed` is not `true`, the response is top-level `ok` with `payload.outcome_detail: already_disabled` and no writes.
 - **Repair required**: when the entitlement is allowed but its subscription row is missing or already revoked, the operation throws `revocation_repair_required` and writes nothing. Repair the records before rerunning.
