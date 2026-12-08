@@ -66,3 +66,5 @@ Scope: `site/`, `infra/site/`, `.github/workflows/publish-site.yml`, and this fo
 
 - Live billing and the live Stripe switch are outside this spec. S002 depends on that decision.
 - Market data licensing is tracked as D005 and blocks P004 and S004.
+- Owner decision, 2026-12-08: publish the 30-day account-deletion statement on the privacy page before deletion code exists. As of this date, no code in `access/` or `billing/` deletes account data. Build deletion, or change the sentence, before the first real user signs up. This is a known gap, not a verified practice.
+- Owner decision, 2026-12-08: publish without counsel review. The counsel notes and the draft notice were removed from the terms page.
