@@ -1,163 +1,17 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Transform: AWS::LanguageExtensions
 Description: >-
-  The AWS Organization for this project, its organizational units with their accounts and guardrail
-  policies, in one stack. Deploy from the account that will become the management account, when it
-  is not yet in an organization. Each OU section below lists its own config: name, accounts and
-  guardrail policy. The name lists are append-only: add names at the end and never rename or remove
-  one. Accounts are created only when CreateAccounts is true, one at a time, in list order. The
-  organization, OUs, accounts and policies are retained on delete. The template creates no runtime,
-  so the observability contract's logging and tracing rules do not apply to it. Policy scope: option
-  B in docs/runbook.md section 0b.
+  The AWS Organization for this project, its two organizational units with their guardrail policies,
+  and the production account chartivex-market, in one stack. Deploy from the account that will become
+  the management account, when it is not yet in an organization. The organization, OUs, account and
+  policies are retained on delete. The template creates no runtime, so the observability contract's
+  logging and tracing rules do not apply to it. Policy scope: option B in docs/runbook.md section 0b.
 Parameters:
-  CreateAccounts:
-    Type: String
-    Default: 'false'
-    AllowedValues:
-      - 'true'
-      - 'false'
-    Description: >-
-      Set to true to create the accounts in both name lists. Set to false to deploy only the
-      organization, the OUs and the guardrail policies. Add production and test accounts in separate
-      stack updates, so that accounts from the two lists are never created at the same time.
-  ProductionAccountNames:
-    Type: CommaDelimitedList
-    AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,9}$'
-    Description: >-
-      Accounts for the chartivex.market OU in creation order, at most ten. Each name is the account
-      name and the plus tag of its root email, and each account is tagged Environment production.
-      Lowercase letters, digits and hyphens only.
-  TestAccountNames:
-    Type: CommaDelimitedList
-    AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,4}$'
-    Description: >-
-      Accounts for the tradingview.chat OU in creation order, at most five. Each name is the account
-      name and the plus tag of its root email, and each account is tagged Environment test.
-      Lowercase letters, digits and hyphens only.
   EmailPrefix:
     Type: String
     AllowedPattern: '^[A-Za-z0-9._-]{1,64}$'
     Description: >-
-      Local part of the mailbox before the plus tag. Each account's root email is
-      prefix+name@domain. Pass at deploy time. Never commit it to the repository.
-  EmailDomain:
-    Type: String
-    Default: gmail.com
-    AllowedPattern: '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
-    Description: Domain of the root emails. The domain must support plus addressing.
-Conditions:
-  # Account switch, shared by both OUs.
-  AccountsEnabled:
-    Fn::Equals:
-      - !Ref CreateAccounts
-      - 'true'
-  # chartivex.market OU: production accounts, one slot per name in ProductionAccountNames.
-  HasAccount1:
-    Fn::And:
-      - Condition: AccountsEnabled
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '0'
-  HasAccount2:
-    Fn::And:
-      - Condition: HasAccount1
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '1'
-  HasAccount3:
-    Fn::And:
-      - Condition: HasAccount2
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '2'
-  HasAccount4:
-    Fn::And:
-      - Condition: HasAccount3
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '3'
-  HasAccount5:
-    Fn::And:
-      - Condition: HasAccount4
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '4'
-  HasAccount6:
-    Fn::And:
-      - Condition: HasAccount5
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '5'
-  HasAccount7:
-    Fn::And:
-      - Condition: HasAccount6
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '6'
-  HasAccount8:
-    Fn::And:
-      - Condition: HasAccount7
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '7'
-  HasAccount9:
-    Fn::And:
-      - Condition: HasAccount8
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '8'
-  HasAccount10:
-    Fn::And:
-      - Condition: HasAccount9
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref ProductionAccountNames
-              - '9'
-  # tradingview.chat OU: test accounts, one slot per name in TestAccountNames.
-  HasTestAccount1:
-    Fn::And:
-      - Condition: AccountsEnabled
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref TestAccountNames
-              - '0'
-  HasTestAccount2:
-    Fn::And:
-      - Condition: HasTestAccount1
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref TestAccountNames
-              - '1'
-  HasTestAccount3:
-    Fn::And:
-      - Condition: HasTestAccount2
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref TestAccountNames
-              - '2'
-  HasTestAccount4:
-    Fn::And:
-      - Condition: HasTestAccount3
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref TestAccountNames
-              - '3'
-  HasTestAccount5:
-    Fn::And:
-      - Condition: HasTestAccount4
-      - Fn::Not:
-          - Fn::Equals:
-              - Fn::Length: !Ref TestAccountNames
-              - '4'
+      Local part of the mailbox before the plus tag. The production account's root email is
+      prefix+chartivex-market@gmail.com. Pass at deploy time. Never commit it to the repository.
 Resources:
   Organization:
     Type: AWS::Organizations::Organization
@@ -168,7 +22,7 @@ Resources:
 
   # ---------------------------------------------------------------------------
   # OU: chartivex.market (production)
-  #   Accounts:  ProductionAccountNames, tagged Environment production, slots 1-10
+  #   Account:   chartivex-market, tagged Environment production
   #   Guardrail: ChartivexMarketGuardrails, the region limit and no-leave rule below
   # ---------------------------------------------------------------------------
   ChartivexMarketOrganizationalUnit:
@@ -176,158 +30,13 @@ Resources:
     Properties:
       Name: chartivex.market
       ParentId: !GetAtt Organization.RootId
-  ProductionAccount1:
+  ProductionAccount:
     Type: AWS::Organizations::Account
-    Condition: HasAccount1
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      AccountName: !Select [0, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [0, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount2:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount2
-    DependsOn: ProductionAccount1
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [1, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [1, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount3:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount3
-    DependsOn: ProductionAccount2
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [2, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [2, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount4:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount4
-    DependsOn: ProductionAccount3
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [3, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [3, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount5:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount5
-    DependsOn: ProductionAccount4
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [4, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [4, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount6:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount6
-    DependsOn: ProductionAccount5
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [5, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [5, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount7:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount7
-    DependsOn: ProductionAccount6
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [6, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [6, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount8:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount8
-    DependsOn: ProductionAccount7
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [7, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [7, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount9:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount9
-    DependsOn: ProductionAccount8
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [8, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [8, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref ChartivexMarketOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: production
-  ProductionAccount10:
-    Type: AWS::Organizations::Account
-    Condition: HasAccount10
-    DependsOn: ProductionAccount9
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [9, !Ref ProductionAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [9, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      AccountName: chartivex-market
+      Email: !Join ['', [!Ref EmailPrefix, '+chartivex-market@gmail.com']]
       ParentIds:
         - !Ref ChartivexMarketOrganizationalUnit
       Tags:
@@ -384,7 +93,7 @@ Resources:
 
   # ---------------------------------------------------------------------------
   # OU: tradingview.chat (test)
-  #   Accounts:  TestAccountNames, tagged Environment test, slots 1-5
+  #   Accounts:  none yet. Add an AWS::Organizations::Account with ParentIds set to this OU.
   #   Guardrail: TradingviewChatGuardrails, the same region limit and no-leave rule as above
   # ---------------------------------------------------------------------------
   TradingviewChatOrganizationalUnit:
@@ -392,85 +101,6 @@ Resources:
     Properties:
       Name: tradingview.chat
       ParentId: !GetAtt Organization.RootId
-  TestAccount1:
-    Type: AWS::Organizations::Account
-    Condition: HasTestAccount1
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [0, !Ref TestAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [0, !Ref TestAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref TradingviewChatOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: test
-  TestAccount2:
-    Type: AWS::Organizations::Account
-    Condition: HasTestAccount2
-    DependsOn: TestAccount1
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [1, !Ref TestAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [1, !Ref TestAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref TradingviewChatOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: test
-  TestAccount3:
-    Type: AWS::Organizations::Account
-    Condition: HasTestAccount3
-    DependsOn: TestAccount2
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [2, !Ref TestAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [2, !Ref TestAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref TradingviewChatOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: test
-  TestAccount4:
-    Type: AWS::Organizations::Account
-    Condition: HasTestAccount4
-    DependsOn: TestAccount3
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [3, !Ref TestAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [3, !Ref TestAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref TradingviewChatOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: test
-  TestAccount5:
-    Type: AWS::Organizations::Account
-    Condition: HasTestAccount5
-    DependsOn: TestAccount4
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      AccountName: !Select [4, !Ref TestAccountNames]
-      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [4, !Ref TestAccountNames], '@', !Ref EmailDomain]]
-      ParentIds:
-        - !Ref TradingviewChatOrganizationalUnit
-      Tags:
-        - Key: Project
-          Value: mcp-auth-subscriptions
-        - Key: Environment
-          Value: test
   TradingviewChatGuardrails:
     Type: AWS::Organizations::Policy
     Properties:
@@ -524,48 +154,5 @@ Outputs:
     Value: !Ref ChartivexMarketOrganizationalUnit
   TradingviewChatOrganizationalUnitId:
     Value: !Ref TradingviewChatOrganizationalUnit
-  ProductionAccount1Id:
-    Condition: HasAccount1
-    Value: !GetAtt ProductionAccount1.AccountId
-  ProductionAccount2Id:
-    Condition: HasAccount2
-    Value: !GetAtt ProductionAccount2.AccountId
-  ProductionAccount3Id:
-    Condition: HasAccount3
-    Value: !GetAtt ProductionAccount3.AccountId
-  ProductionAccount4Id:
-    Condition: HasAccount4
-    Value: !GetAtt ProductionAccount4.AccountId
-  ProductionAccount5Id:
-    Condition: HasAccount5
-    Value: !GetAtt ProductionAccount5.AccountId
-  ProductionAccount6Id:
-    Condition: HasAccount6
-    Value: !GetAtt ProductionAccount6.AccountId
-  ProductionAccount7Id:
-    Condition: HasAccount7
-    Value: !GetAtt ProductionAccount7.AccountId
-  ProductionAccount8Id:
-    Condition: HasAccount8
-    Value: !GetAtt ProductionAccount8.AccountId
-  ProductionAccount9Id:
-    Condition: HasAccount9
-    Value: !GetAtt ProductionAccount9.AccountId
-  ProductionAccount10Id:
-    Condition: HasAccount10
-    Value: !GetAtt ProductionAccount10.AccountId
-  TestAccount1Id:
-    Condition: HasTestAccount1
-    Value: !GetAtt TestAccount1.AccountId
-  TestAccount2Id:
-    Condition: HasTestAccount2
-    Value: !GetAtt TestAccount2.AccountId
-  TestAccount3Id:
-    Condition: HasTestAccount3
-    Value: !GetAtt TestAccount3.AccountId
-  TestAccount4Id:
-    Condition: HasTestAccount4
-    Value: !GetAtt TestAccount4.AccountId
-  TestAccount5Id:
-    Condition: HasTestAccount5
-    Value: !GetAtt TestAccount5.AccountId
+  ProductionAccountId:
+    Value: !GetAtt ProductionAccount.AccountId
