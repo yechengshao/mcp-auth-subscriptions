@@ -1,9 +1,11 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  Organizational units, the production member account and its guardrail policy for the existing
-  AWS Organization. Deploy only from the organization's management account. This template does not
-  create the organization. It creates no runtime, so the observability contract's logging and
-  tracing rules do not apply to it. Policy scope: option B in docs/runbook.md section 0b.
+  The existing AWS Organization, its organizational units, the production member account and its
+  guardrail policy. The organization already exists. This stack imports it with
+  AWS::Organizations::Organization, retained on delete, so the template does not create it or
+  replace it. Deploy only from the organization's management account. The template creates no
+  runtime, so the observability contract's logging and tracing rules do not apply to it. Policy
+  scope: option B in docs/runbook.md section 0b.
 Parameters:
   OrganizationRootId:
     Type: String
@@ -23,6 +25,12 @@ Parameters:
     AllowedPattern: '^[A-Za-z0-9._-]{1,50}$'
     Description: Display name for the production account.
 Resources:
+  Organization:
+    Type: AWS::Organizations::Organization
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FeatureSet: ALL
   ProductionOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
@@ -94,6 +102,8 @@ Resources:
               - organizations:LeaveOrganization
             Resource: '*'
 Outputs:
+  OrganizationId:
+    Value: !Ref 'Organization'
   ProductionOrganizationalUnitId:
     Value: !Ref 'ProductionOrganizationalUnit'
   NonProductionOrganizationalUnitId:
