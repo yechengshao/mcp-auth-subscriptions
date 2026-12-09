@@ -48,7 +48,7 @@ Not yet published: alarm topic and observability policy ARNs.
 
 ## 0b. Production account (open decision)
 
-Status: open. The owner has not decided. No infrastructure has changed. Recorded 2026-12-09.
+Status: open. Infrastructure changes made for this decision are listed under Bootstrap record. Recorded 2026-12-09.
 
 Current state: the test stacks and the production mail stack (`mcp-mail`,
 `Environment=production`) run in the management account of an existing AWS Organization. The
@@ -95,6 +95,21 @@ Plan for option B:
    Organizations and billing.
 
 Steps 1 and 2 don't touch the test stacks.
+
+Bootstrap record (2026-12-09):
+
+- The existing organization was imported into the CloudFormation stack `mcp-organization` in
+  `us-east-1`, with an import-only change set that contains the `Organization` resource. Organizations
+  is hosted in `us-east-1`.
+- The `SERVICE_CONTROL_POLICY` policy type was not enabled on the organization root, so the guardrail
+  policies could not be created. It was enabled with one `EnablePolicyType` call on the root, which
+  CloudFormation cannot make. This is the documented bootstrap exception to the Infrastructure as Code
+  rule. On its own it restricts nothing: the root gets AWS's default `FullAWSAccess` policy, and the
+  organization has no member accounts.
+- A first update that added the OUs and policies rolled back, because the policy type was not enabled
+  then. The stack is `UPDATE_ROLLBACK_COMPLETE` and holds only the imported `Organization`. The
+  template `infra/organization/template.yaml` is the next update. It creates the two OUs, their
+  guardrail policies and the production account, so it needs the mailbox prefix at deploy time.
 
 To decide: the owner confirms option B and provides the root email address for the production
 account. Nothing is created until then.
