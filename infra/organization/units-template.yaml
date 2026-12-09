@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Step 1 of the organization update: the imported organization, its organizational units and the
+  production guardrail policy. No accounts. The template.yaml stack update adds the production
+  accounts and replaces this file.
+Resources:
+  Organization:
+    Type: AWS::Organizations::Organization
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FeatureSet: ALL
+  ProductionOrganizationalUnit:
+    Type: AWS::Organizations::OrganizationalUnit
+    Properties:
+      Name: Production
+      ParentId: !GetAtt Organization.RootId
+  NonProductionOrganizationalUnit:
+    Type: AWS::Organizations::OrganizationalUnit
+    Properties:
+      Name: Non-production
+      ParentId: !GetAtt Organization.RootId
+  ProductionGuardrails:
+    Type: AWS::Organizations::Policy
+    Properties:
+      Name: production-guardrails
+      Description: >-
+        Limits the production unit to ca-central-1, plus us-east-1 for CloudFront certificates in
+        ACM, and blocks accounts from leaving the organization. The management account is never
+        affected by SCPs.
+      Type: SERVICE_CONTROL_POLICY
+      TargetIds:
+        - !Ref 'ProductionOrganizationalUnit'
+      Content:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyOutsideApprovedRegions
+            Effect: Deny
+            NotAction:
+              # Global services that have no regional endpoint. Review this list against the
+              # services the production stacks use before attaching the policy.
+              - a4b:*
+              - account:*
+              - budgets:*
+              - ce:*
+              - cloudfront:*
+              - globalaccelerator:*
+              - health:*
+              - iam:*
+              - organizations:*
+              - route53:*
+              - route53domains:*
+              - shield:*
+              - sts:*
+              - support:*
+              - waf:*
+              - wafv2:*
+            Resource: '*'
+            Condition:
+              StringNotEquals:
+                aws:RequestedRegion:
+                  - ca-central-1
+                  - us-east-1
+          - Sid: DenyLeavingOrganization
+            Effect: Deny
+            Action:
+              - organizations:LeaveOrganization
+            Resource: '*'
+Outputs:
+  OrganizationId:
+    Value: !GetAtt Organization.Id
+  ProductionOrganizationalUnitId:
+    Value: !Ref ProductionOrganizationalUnit
+  NonProductionOrganizationalUnitId:
+    Value: !Ref NonProductionOrganizationalUnit
