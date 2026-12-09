@@ -93,7 +93,7 @@ Resources:
 
   # ---------------------------------------------------------------------------
   # OU: tradingview.chat (test)
-  #   Accounts:  none yet. Add an AWS::Organizations::Account with ParentIds set to this OU.
+  #   Account:   tradingview-chat, tagged Environment test
   #   Guardrail: TradingviewChatGuardrails, the same region limit and no-leave rule as above
   # ---------------------------------------------------------------------------
   TradingviewChatOrganizationalUnit:
@@ -146,6 +146,20 @@ Resources:
             Action:
               - organizations:LeaveOrganization
             Resource: '*'
+  TestAccount:
+    Type: AWS::Organizations::Account
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: tradingview-chat
+      Email: !Join ['', [!Ref EmailPrefix, '+tradingview-chat@gmail.com']]
+      ParentIds:
+        - !Ref TradingviewChatOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: test
 
 Outputs:
   OrganizationId:
@@ -156,3 +170,5 @@ Outputs:
     Value: !Ref TradingviewChatOrganizationalUnit
   ProductionAccountId:
     Value: !GetAtt ProductionAccount.AccountId
+  TestAccountId:
+    Value: !GetAtt TestAccount.AccountId
