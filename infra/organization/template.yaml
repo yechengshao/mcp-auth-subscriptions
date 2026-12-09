@@ -104,15 +104,15 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       FeatureSet: ALL
-  ProductionOrganizationalUnit:
+  ChartivexMarketOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
-      Name: Production
+      Name: chartivex.market
       ParentId: !GetAtt Organization.RootId
-  NonProductionOrganizationalUnit:
+  TradingviewChatOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
-      Name: Non-production
+      Name: tradingview.chat
       ParentId: !GetAtt Organization.RootId
   ProductionAccount1:
     Type: AWS::Organizations::Account
@@ -123,7 +123,7 @@ Resources:
       AccountName: !Select [0, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [0, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -139,7 +139,7 @@ Resources:
       AccountName: !Select [1, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [1, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -155,7 +155,7 @@ Resources:
       AccountName: !Select [2, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [2, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -171,7 +171,7 @@ Resources:
       AccountName: !Select [3, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [3, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -187,7 +187,7 @@ Resources:
       AccountName: !Select [4, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [4, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -203,7 +203,7 @@ Resources:
       AccountName: !Select [5, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [5, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -219,7 +219,7 @@ Resources:
       AccountName: !Select [6, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [6, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -235,7 +235,7 @@ Resources:
       AccountName: !Select [7, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [7, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -251,7 +251,7 @@ Resources:
       AccountName: !Select [8, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [8, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -267,7 +267,7 @@ Resources:
       AccountName: !Select [9, !Ref ProductionAccountNames]
       Email: !Join ['', [!Ref EmailPrefix, '+', !Select [9, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref ProductionOrganizationalUnit
+        - !Ref ChartivexMarketOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -283,7 +283,7 @@ Resources:
         affected by SCPs.
       Type: SERVICE_CONTROL_POLICY
       TargetIds:
-        - !Ref 'ProductionOrganizationalUnit'
+        - !Ref 'ChartivexMarketOrganizationalUnit'
       Content:
         Version: '2012-10-17'
         Statement:
@@ -322,10 +322,10 @@ Resources:
 Outputs:
   OrganizationId:
     Value: !GetAtt Organization.Id
-  ProductionOrganizationalUnitId:
-    Value: !Ref ProductionOrganizationalUnit
-  NonProductionOrganizationalUnitId:
-    Value: !Ref NonProductionOrganizationalUnit
+  ChartivexMarketOrganizationalUnitId:
+    Value: !Ref ChartivexMarketOrganizationalUnit
+  TradingviewChatOrganizationalUnitId:
+    Value: !Ref TradingviewChatOrganizationalUnit
   ProductionAccount1Id:
     Condition: HasAccount1
     Value: !GetAtt ProductionAccount1.AccountId
