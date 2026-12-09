@@ -46,6 +46,41 @@ Published parameters (`<env>` is `test` for now):
 
 Not yet published: alarm topic and observability policy ARNs.
 
+## 0b. Production account (open decision)
+
+Status: open. The owner has not decided. No infrastructure has changed. Recorded 2026-12-09.
+
+Current state: one AWS account (`503098479806`) hosts the test stacks and the production mail
+stack (`mcp-mail`, `Environment=production`). No production access, billing or service stacks
+exist, and `/mcp/production/` has no parameters.
+
+Options:
+
+- **A. Same account.** Production stacks run beside the test stacks, separated by environment
+  name, SSM path and Stripe account. Nothing new to set up.
+- **B. Hybrid: one production account and one non-production account.** The lighter split
+  that AWS's Security Blog suggests for small teams. Production gets its own GitHub OIDC trust,
+  SES identity and DNS plan, and the production mail stack moves with it.
+- **C. One account per environment per application.** The strongest isolation. The Security
+  Blog warns that it multiplies IAM setup.
+
+AWS guidance:
+
+- Well-Architected SEC01-BP01 separates workloads into accounts, grouped by environment and
+  sensitivity: [SEC01-BP01](https://docs.aws.amazon.com/wellarchitected/latest/framework/sec_securely_operate_multi_accounts.html).
+- The whitepaper covers the benefits of multiple accounts: [Organizing Your AWS Environment](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/benefits-of-using-multiple-aws-accounts).
+- Organizations best practices keep non-production accounts free of production dependencies:
+  [AWS Organizations best practices](https://aws.amazon.com/organizations/getting-started/best-practices/).
+- The Security Blog describes the IAM overhead and the hybrid option:
+  [guidelines for accounts, users and groups](https://aws.amazon.com/blogs/security/guidelines-for-when-to-use-accounts-users-and-groups).
+- AWS does not charge per account; charges come from resources used.
+
+Working recommendation: option B. This replaces the earlier suggestion of option A, which was
+based on this repository's `Environment` design rather than on AWS guidance.
+
+To decide: the owner chooses A, B or C. If B or C is chosen, the account is created and bootstrapped
+before any production stack, and the production mail stack's move is planned separately.
+
 ## 1. Inputs to collect
 
 Replace these values per account. Nothing here is copied from this project.
