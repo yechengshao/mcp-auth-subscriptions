@@ -1,0 +1,12 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Imports the existing AWS Organization of the management account. Import only: the organization is
+  retained on delete. The organizational units, accounts and guardrail policy are added by a later
+  stack update from infra/organization/template.yaml.
+Resources:
+  Organization:
+    Type: AWS::Organizations::Organization
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      FeatureSet: ALL
