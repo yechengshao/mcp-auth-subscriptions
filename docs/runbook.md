@@ -108,8 +108,9 @@ Bootstrap record (2026-12-09):
   organization has no member accounts.
 - A first update that added the OUs and policies rolled back, because the policy type was not enabled
   then. After the policy type was enabled, the update `production-account-and-ous` completed. It
-  created three OUs (`chartivex.market`, `tradingview.chat` and `chartivex.mobile`), their guardrail
-  policies, and the production account `chartivex-market`. The mailbox prefix was passed at deploy
+  created two OUs (`chartivex.market` and `tradingview.chat`), their guardrail policies, and the
+  production account `chartivex-market`. The `chartivex.mobile` OU was created by the same update and
+  then removed by the update `remove-chartivex-mobile`, because it had no accounts. The mailbox prefix was passed at deploy
   time, so the root email is not in the repository. The account ID is in the stack outputs.
 
 To decide: the owner confirms option B and provides the root email address for the production
