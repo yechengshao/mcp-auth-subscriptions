@@ -50,17 +50,21 @@ Not yet published: alarm topic and observability policy ARNs.
 
 Status: open. The owner has not decided. No infrastructure has changed. Recorded 2026-12-09.
 
-Current state: one AWS account hosts the test stacks and the production mail
-stack (`mcp-mail`, `Environment=production`). No production access, billing or service stacks
-exist, and `/mcp/production/` has no parameters.
+Current state: the test stacks and the production mail stack (`mcp-mail`,
+`Environment=production`) run in the management account of an existing AWS Organization. The
+organization has one account, no organizational units, and no service control policies beyond
+AWS's default `FullAWSAccess`. No production access, billing or service stacks exist, and
+`/mcp/production/` has no parameters.
 
 Options:
 
-- **A. Same account.** Production stacks run beside the test stacks, separated by environment
-  name, SSM path and Stripe account. Nothing new to set up.
-- **B. Hybrid: one production account and one non-production account.** The lighter split
-  that AWS's Security Blog suggests for small teams. Production gets its own GitHub OIDC trust,
-  SES identity and DNS plan, and the production mail stack moves with it.
+- **A. Production in the management account.** Production stacks run beside the test stacks,
+  separated by environment name, SSM path and Stripe account. Nothing new to set up, but AWS
+  advises against running workloads in the management account.
+- **B. Hybrid inside the existing organization: a production member account and a non-production
+  member account.** The lighter split that AWS's Security Blog suggests for small teams. The
+  management account runs no workloads. Production gets its own GitHub OIDC trust, SES identity
+  and DNS plan, and the production mail stack moves to it.
 - **C. One account per environment per application.** The strongest isolation. The Security
   Blog warns that it multiplies IAM setup.
 
@@ -75,11 +79,25 @@ AWS guidance:
   [guidelines for accounts, users and groups](https://aws.amazon.com/blogs/security/guidelines-for-when-to-use-accounts-users-and-groups).
 - AWS does not charge per account; charges come from resources used.
 
-Working recommendation: option B. This replaces the earlier suggestion of option A, which was
-based on this repository's `Environment` design rather than on AWS guidance.
+Working recommendation: option B, inside the existing organization. This replaces the earlier
+suggestion of option A, which was based on this repository's `Environment` design rather than on
+AWS guidance.
 
-To decide: the owner chooses A, B or C. If B or C is chosen, the account is created and bootstrapped
-before any production stack, and the production mail stack's move is planned separately.
+Plan for option B:
+
+1. Create a production member account under a `Production` organizational unit. It needs a root
+   email address the owner controls.
+2. Attach service control policies to that unit, for example limiting regions to `ca-central-1`.
+   Policies don't apply to the management account.
+3. Give the production account its own GitHub OIDC provider and publish roles.
+4. Move the test stacks to a non-production member account. Move the production mail stack with
+   its SES identity and DNS re-verified. After that, the management account handles only
+   Organizations and billing.
+
+Steps 1 and 2 don't touch the test stacks.
+
+To decide: the owner confirms option B and provides the root email address for the production
+account. Nothing is created until then.
 
 ## 1. Inputs to collect
 
