@@ -313,6 +313,7 @@ Resources:
         Recipients:
         - !Sub 'support@${MailDomainName}'
         - !Sub 'privacy@${MailDomainName}'
+        - !Sub 'review@${MailDomainName}'
         Actions:
         - S3Action:
             BucketName: !Ref 'MailBucket'
