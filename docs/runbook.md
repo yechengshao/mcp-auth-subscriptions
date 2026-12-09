@@ -111,7 +111,9 @@ Bootstrap record (2026-12-09):
   created two OUs (`chartivex.market` and `tradingview.chat`), their guardrail policies, and the
   production account `chartivex-market`. The `chartivex.mobile` OU was created by the same update and
   then removed by the update `remove-chartivex-mobile`, because it had no accounts. The mailbox prefix was passed at deploy
-  time, so the root email is not in the repository. The account ID is in the stack outputs.
+  time, so the root email is not in the repository. The account ID is in the stack outputs. The test
+  account `tradingview-chat` was then created by the change set `add-test-account` in the
+  `tradingview.chat` OU.
 
 To decide: the owner confirms option B and provides the root email address for the production
 account. Nothing is created until then.
