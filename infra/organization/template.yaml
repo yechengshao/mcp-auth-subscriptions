@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  The AWS Organization for this project, its two organizational units with their guardrail policies,
+  The AWS Organization for this project, its organizational units with their guardrail policies,
   and the production account chartivex-market, in one stack. Deploy from the account that will become
   the management account, when it is not yet in an organization. The organization, OUs, account and
   policies are retained on delete. The template creates no runtime, so the observability contract's
@@ -147,6 +147,62 @@ Resources:
               - organizations:LeaveOrganization
             Resource: '*'
 
+  # ---------------------------------------------------------------------------
+  # OU: chartivex.mobile
+  #   Accounts:  none yet. Add an AWS::Organizations::Account with ParentIds set to this OU.
+  #   Guardrail: ChartivexMobileGuardrails, the same region limit and no-leave rule as above
+  # ---------------------------------------------------------------------------
+  ChartivexMobileOrganizationalUnit:
+    Type: AWS::Organizations::OrganizationalUnit
+    Properties:
+      Name: chartivex.mobile
+      ParentId: !GetAtt Organization.RootId
+  ChartivexMobileGuardrails:
+    Type: AWS::Organizations::Policy
+    Properties:
+      Name: chartivex-mobile-guardrails
+      Description: >-
+        Limits the chartivex.mobile OU to ca-central-1, plus us-east-1 for CloudFront certificates in
+        ACM, and blocks accounts from leaving the organization. The management account is never
+        affected by SCPs.
+      Type: SERVICE_CONTROL_POLICY
+      TargetIds:
+        - !Ref ChartivexMobileOrganizationalUnit
+      Content:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyOutsideApprovedRegions
+            Effect: Deny
+            NotAction:
+              # Same global-service list as chartivex.market. Keep the lists in step.
+              - a4b:*
+              - account:*
+              - budgets:*
+              - ce:*
+              - cloudfront:*
+              - globalaccelerator:*
+              - health:*
+              - iam:*
+              - organizations:*
+              - route53:*
+              - route53domains:*
+              - shield:*
+              - sts:*
+              - support:*
+              - waf:*
+              - wafv2:*
+            Resource: '*'
+            Condition:
+              StringNotEquals:
+                aws:RequestedRegion:
+                  - ca-central-1
+                  - us-east-1
+          - Sid: DenyLeavingOrganization
+            Effect: Deny
+            Action:
+              - organizations:LeaveOrganization
+            Resource: '*'
+
 Outputs:
   OrganizationId:
     Value: !GetAtt Organization.Id
@@ -154,5 +210,7 @@ Outputs:
     Value: !Ref ChartivexMarketOrganizationalUnit
   TradingviewChatOrganizationalUnitId:
     Value: !Ref TradingviewChatOrganizationalUnit
+  ChartivexMobileOrganizationalUnitId:
+    Value: !Ref ChartivexMobileOrganizationalUnit
   ProductionAccountId:
     Value: !GetAtt ProductionAccount.AccountId
