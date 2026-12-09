@@ -5,7 +5,7 @@ Status: draft. Owner decisions are marked **OWNER**.
 ## Identity
 
 - **Name:** Chartivex **OWNER** (pending D002 clearance)
-- **Publisher:** Yecheng Shao, individual **OWNER** (must match the verified publisher identity)
+- **Publisher:** Yecheng Shao, individual, legal name (decided 2026-12-09). Must match the verified identity on the Claude and ChatGPT accounts. The Claude profile full name still shows "Ethan" and needs updating to "Yecheng Shao" before submitting.
 - **Category:** Finance **OWNER** (confirm the category name in each directory)
 
 ## URLs (from V004, live 2026-12-08)
