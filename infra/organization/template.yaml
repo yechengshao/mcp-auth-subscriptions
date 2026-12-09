@@ -1,22 +1,102 @@
 AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::LanguageExtensions
 Description: >-
-  The AWS Organization for this project, its organizational units, the production member account
-  and its guardrail policy, in one stack. Deploy from the account that will become the management
-  account, when it is not yet in an organization. The organization, OUs and account are retained on
-  delete. The template creates no runtime, so the observability contract's logging and tracing
-  rules do not apply to it. Policy scope: option B in docs/runbook.md section 0b.
+  The AWS Organization for this project, its organizational units, the production accounts and the
+  guardrail policy, in one stack. Deploy from the account that will become the management account,
+  when it is not yet in an organization. ProductionAccountNames is append-only: add names at the end
+  and never rename or remove one. Accounts are created one at a time, in list order, up to ten. The
+  organization, OUs and accounts are retained on delete. The template creates no runtime, so the
+  observability contract's logging and tracing rules do not apply to it. Policy scope: option B in
+  docs/runbook.md section 0b.
 Parameters:
-  ProductionAccountEmail:
-    Type: String
-    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+  ProductionAccountNames:
+    Type: CommaDelimitedList
+    AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,9}$'
     Description: >-
-      Root user email for the production account. It must not be used by any other AWS account.
-      Pass it at deploy time. Never commit it to the repository.
-  ProductionAccountName:
+      Production account names in creation order, at most ten. Each name is the account name and
+      the plus tag of its root email. Lowercase letters, digits and hyphens only. Append-only: add
+      names at the end. Never rename or remove a name, because the stack would leave that account
+      in the organization unmanaged and create a new one.
+  EmailPrefix:
     Type: String
-    Default: mcp-production
-    AllowedPattern: '^[A-Za-z0-9._-]{1,50}$'
-    Description: Display name for the production account.
+    AllowedPattern: '^[A-Za-z0-9._-]{1,64}$'
+    Description: >-
+      Local part of the mailbox before the plus tag. Each account's root email is
+      prefix+name@domain. Pass at deploy time. Never commit it to the repository.
+  EmailDomain:
+    Type: String
+    Default: gmail.com
+    AllowedPattern: '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
+    Description: Domain of the root emails. The domain must support plus addressing.
+Conditions:
+  HasAccount1:
+    Fn::Not:
+      - Fn::Equals:
+          - Fn::Length: !Ref ProductionAccountNames
+          - '0'
+  HasAccount2:
+    Fn::And:
+      - Condition: HasAccount1
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '1'
+  HasAccount3:
+    Fn::And:
+      - Condition: HasAccount2
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '2'
+  HasAccount4:
+    Fn::And:
+      - Condition: HasAccount3
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '3'
+  HasAccount5:
+    Fn::And:
+      - Condition: HasAccount4
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '4'
+  HasAccount6:
+    Fn::And:
+      - Condition: HasAccount5
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '5'
+  HasAccount7:
+    Fn::And:
+      - Condition: HasAccount6
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '6'
+  HasAccount8:
+    Fn::And:
+      - Condition: HasAccount7
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '7'
+  HasAccount9:
+    Fn::And:
+      - Condition: HasAccount8
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '8'
+  HasAccount10:
+    Fn::And:
+      - Condition: HasAccount9
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '9'
 Resources:
   Organization:
     Type: AWS::Organizations::Organization
@@ -34,15 +114,160 @@ Resources:
     Properties:
       Name: Non-production
       ParentId: !GetAtt Organization.RootId
-  ProductionAccount:
+  ProductionAccount1:
     Type: AWS::Organizations::Account
+    Condition: HasAccount1
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      AccountName: !Ref 'ProductionAccountName'
-      Email: !Ref 'ProductionAccountEmail'
+      AccountName: !Select [0, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [0, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
       ParentIds:
-        - !Ref 'ProductionOrganizationalUnit'
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount2:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount2
+    DependsOn: ProductionAccount1
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [1, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [1, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount3:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount3
+    DependsOn: ProductionAccount2
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [2, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [2, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount4:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount4
+    DependsOn: ProductionAccount3
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [3, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [3, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount5:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount5
+    DependsOn: ProductionAccount4
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [4, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [4, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount6:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount6
+    DependsOn: ProductionAccount5
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [5, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [5, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount7:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount7
+    DependsOn: ProductionAccount6
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [6, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [6, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount8:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount8
+    DependsOn: ProductionAccount7
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [7, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [7, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount9:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount9
+    DependsOn: ProductionAccount8
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [8, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [8, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionAccount10:
+    Type: AWS::Organizations::Account
+    Condition: HasAccount10
+    DependsOn: ProductionAccount9
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [9, !Ref ProductionAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [9, !Ref ProductionAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref ProductionOrganizationalUnit
       Tags:
         - Key: Project
           Value: mcp-auth-subscriptions
@@ -98,8 +323,36 @@ Outputs:
   OrganizationId:
     Value: !GetAtt Organization.Id
   ProductionOrganizationalUnitId:
-    Value: !Ref 'ProductionOrganizationalUnit'
+    Value: !Ref ProductionOrganizationalUnit
   NonProductionOrganizationalUnitId:
-    Value: !Ref 'NonProductionOrganizationalUnit'
-  ProductionAccountId:
-    Value: !Ref 'ProductionAccount'
+    Value: !Ref NonProductionOrganizationalUnit
+  ProductionAccount1Id:
+    Condition: HasAccount1
+    Value: !GetAtt ProductionAccount1.AccountId
+  ProductionAccount2Id:
+    Condition: HasAccount2
+    Value: !GetAtt ProductionAccount2.AccountId
+  ProductionAccount3Id:
+    Condition: HasAccount3
+    Value: !GetAtt ProductionAccount3.AccountId
+  ProductionAccount4Id:
+    Condition: HasAccount4
+    Value: !GetAtt ProductionAccount4.AccountId
+  ProductionAccount5Id:
+    Condition: HasAccount5
+    Value: !GetAtt ProductionAccount5.AccountId
+  ProductionAccount6Id:
+    Condition: HasAccount6
+    Value: !GetAtt ProductionAccount6.AccountId
+  ProductionAccount7Id:
+    Condition: HasAccount7
+    Value: !GetAtt ProductionAccount7.AccountId
+  ProductionAccount8Id:
+    Condition: HasAccount8
+    Value: !GetAtt ProductionAccount8.AccountId
+  ProductionAccount9Id:
+    Condition: HasAccount9
+    Value: !GetAtt ProductionAccount9.AccountId
+  ProductionAccount10Id:
+    Condition: HasAccount10
+    Value: !GetAtt ProductionAccount10.AccountId
