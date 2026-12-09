@@ -42,7 +42,9 @@ under D005.
 
 ## Screenshots and icon **OWNER**
 
-- Icon: not created yet.
+- Icon: created. `assets/chartivex-logo-1024.png` (1024×1024 PNG, square, full bleed, accent
+  blue `#1a5fb4`). The same artwork is copied to `assets/chartivex-composer-icon-1024.png`
+  for `composerIcon`. **OWNER** to approve the design.
 - Screenshots: not created yet. Use the live pages or real tool output, not mock-ups.
 
 ## Accuracy checks before submitting

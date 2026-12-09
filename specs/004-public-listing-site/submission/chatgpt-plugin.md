@@ -26,7 +26,9 @@ packaging.
     (and against `#212121` for the dark value).
   - Paths are relative to the plugin root, start with `./`, and every referenced file must
     be in the package.
-  - Plan: a 1024×1024 PNG for each icon. **OWNER** to create the artwork.
+  - Artwork: 1024×1024 PNG, created at `assets/chartivex-logo-1024.png` (used for `logo`) and
+    `assets/chartivex-composer-icon-1024.png` (used for `composerIcon`). Copy both into the
+    package. **OWNER** to approve the design.
 
 ## Release notes (draft)
 
