@@ -4,11 +4,20 @@ Description: >-
   The AWS Organization for this project, its organizational units, the production accounts and the
   guardrail policy, in one stack. Deploy from the account that will become the management account,
   when it is not yet in an organization. ProductionAccountNames is append-only: add names at the end
-  and never rename or remove one. Accounts are created one at a time, in list order, up to ten. The
+  and never rename or remove one. Accounts are created only when CreateAccounts is true, one at a time, in list order, up to ten. The
   organization, OUs and accounts are retained on delete. The template creates no runtime, so the
   observability contract's logging and tracing rules do not apply to it. Policy scope: option B in
   docs/runbook.md section 0b.
 Parameters:
+  CreateAccounts:
+    Type: String
+    Default: 'false'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: >-
+      Set to true to create the accounts in ProductionAccountNames. Set to false to deploy only the
+      organization, the OUs and the guardrail policy.
   ProductionAccountNames:
     Type: CommaDelimitedList
     AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,9}$'
@@ -29,11 +38,17 @@ Parameters:
     AllowedPattern: '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
     Description: Domain of the root emails. The domain must support plus addressing.
 Conditions:
+  AccountsEnabled:
+    Fn::Equals:
+      - !Ref CreateAccounts
+      - 'true'
   HasAccount1:
-    Fn::Not:
-      - Fn::Equals:
-          - Fn::Length: !Ref ProductionAccountNames
-          - '0'
+    Fn::And:
+      - Condition: AccountsEnabled
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref ProductionAccountNames
+              - '0'
   HasAccount2:
     Fn::And:
       - Condition: HasAccount1
