@@ -8,7 +8,7 @@ Status: draft, not submitted. Blocked by D002, D005 and owner approval (S004).
 - [ ] Documentation URL: `https://chartivex.market/support.html`
 - [ ] Privacy policy URL: `https://chartivex.market/privacy.html`
 - [x] Icon: artwork approved by the owner on 2026-12-09 (`assets/chartivex-logo-1024.png`).
-- [ ] Screenshots: required only if the server serves MCP Apps. Check whether any tool returns an interactive UI before deciding. The README describes a charts demo, so check this.
+- [x] Screenshots: not required. Carousel screenshots are for MCP Apps only, and this server serves none: no `ui://` resources, no HTML responses and no UI metadata in `tradingview-mcp` (checked 2026-12-09). The README's charts demo describes the hosted TradingMCP service, not this server.
 - [ ] Every tool has a title and a `readOnlyHint` or `destructiveHint`. Done for all 39 tools (table below).
 - [ ] Test every tool with the MCP Inspector, and as a custom connector in Claude.
 - [ ] Confirm the endpoint is the production server, not the test stack.

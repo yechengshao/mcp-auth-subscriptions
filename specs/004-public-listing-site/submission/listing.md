@@ -45,7 +45,10 @@ under D005.
 - Icon: created. `assets/chartivex-logo-1024.png` (1024×1024 PNG, square, full bleed, accent
   blue `#1a5fb4`). The same artwork is copied to `assets/chartivex-composer-icon-1024.png`
   for `composerIcon`. Approved by the owner on 2026-12-09.
-- Screenshots: not created yet. Use the live pages or real tool output, not mock-ups.
+- Screenshots: not required (checked 2026-12-09). Claude needs them only for MCP Apps, which this
+  server does not serve. ChatGPT's plugin submission requires the icons and a video walkthrough,
+  not screenshots. Optional for the listing page. If made, use the live pages or real tool
+  output, not mock-ups.
 
 ## Accuracy checks before submitting
 
