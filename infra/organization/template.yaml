@@ -1,13 +1,14 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::LanguageExtensions
 Description: >-
-  The AWS Organization for this project, its organizational units, the production and test accounts
-  and the guardrail policy, in one stack. Deploy from the account that will become the management
-  account, when it is not yet in an organization. The name lists are append-only: add names at the
-  end and never rename or remove one. Accounts are created only when CreateAccounts is true, one at
-  a time, in list order. The organization, OUs and accounts are retained on delete. The template
-  creates no runtime, so the observability contract's logging and tracing rules do not apply to it.
-  Policy scope: option B in docs/runbook.md section 0b.
+  The AWS Organization for this project, its organizational units with their accounts and guardrail
+  policies, in one stack. Deploy from the account that will become the management account, when it
+  is not yet in an organization. Each OU section below lists its own config: name, accounts and
+  guardrail policy. The name lists are append-only: add names at the end and never rename or remove
+  one. Accounts are created only when CreateAccounts is true, one at a time, in list order. The
+  organization, OUs, accounts and policies are retained on delete. The template creates no runtime,
+  so the observability contract's logging and tracing rules do not apply to it. Policy scope: option
+  B in docs/runbook.md section 0b.
 Parameters:
   CreateAccounts:
     Type: String
@@ -17,22 +18,22 @@ Parameters:
       - 'false'
     Description: >-
       Set to true to create the accounts in both name lists. Set to false to deploy only the
-      organization, the OUs and the guardrail policy. Add production and test accounts in separate
+      organization, the OUs and the guardrail policies. Add production and test accounts in separate
       stack updates, so that accounts from the two lists are never created at the same time.
   ProductionAccountNames:
     Type: CommaDelimitedList
     AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,9}$'
     Description: >-
-      Production account names in creation order, at most ten. Accounts go into the chartivex.market
-      OU and are tagged Environment production. Each name is also the plus tag of its root email.
+      Accounts for the chartivex.market OU in creation order, at most ten. Each name is the account
+      name and the plus tag of its root email, and each account is tagged Environment production.
       Lowercase letters, digits and hyphens only.
   TestAccountNames:
     Type: CommaDelimitedList
     AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,4}$'
     Description: >-
-      Test account names in creation order, at most five. Accounts go into the tradingview.chat OU
-      and are tagged Environment test. Each name is also the plus tag of its root email. Lowercase
-      letters, digits and hyphens only.
+      Accounts for the tradingview.chat OU in creation order, at most five. Each name is the account
+      name and the plus tag of its root email, and each account is tagged Environment test.
+      Lowercase letters, digits and hyphens only.
   EmailPrefix:
     Type: String
     AllowedPattern: '^[A-Za-z0-9._-]{1,64}$'
@@ -45,10 +46,12 @@ Parameters:
     AllowedPattern: '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
     Description: Domain of the root emails. The domain must support plus addressing.
 Conditions:
+  # Account switch, shared by both OUs.
   AccountsEnabled:
     Fn::Equals:
       - !Ref CreateAccounts
       - 'true'
+  # chartivex.market OU: production accounts, one slot per name in ProductionAccountNames.
   HasAccount1:
     Fn::And:
       - Condition: AccountsEnabled
@@ -119,6 +122,7 @@ Conditions:
           - Fn::Equals:
               - Fn::Length: !Ref ProductionAccountNames
               - '9'
+  # tradingview.chat OU: test accounts, one slot per name in TestAccountNames.
   HasTestAccount1:
     Fn::And:
       - Condition: AccountsEnabled
@@ -161,15 +165,16 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       FeatureSet: ALL
+
+  # ---------------------------------------------------------------------------
+  # OU: chartivex.market (production)
+  #   Accounts:  ProductionAccountNames, tagged Environment production, slots 1-10
+  #   Guardrail: ChartivexMarketGuardrails, the region limit and no-leave rule below
+  # ---------------------------------------------------------------------------
   ChartivexMarketOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
       Name: chartivex.market
-      ParentId: !GetAtt Organization.RootId
-  TradingviewChatOrganizationalUnit:
-    Type: AWS::Organizations::OrganizationalUnit
-    Properties:
-      Name: tradingview.chat
       ParentId: !GetAtt Organization.RootId
   ProductionAccount1:
     Type: AWS::Organizations::Account
@@ -330,6 +335,63 @@ Resources:
           Value: mcp-auth-subscriptions
         - Key: Environment
           Value: production
+  ChartivexMarketGuardrails:
+    Type: AWS::Organizations::Policy
+    Properties:
+      Name: chartivex-market-guardrails
+      Description: >-
+        Limits the chartivex.market OU to ca-central-1, plus us-east-1 for CloudFront certificates in
+        ACM, and blocks accounts from leaving the organization. The management account is never
+        affected by SCPs.
+      Type: SERVICE_CONTROL_POLICY
+      TargetIds:
+        - !Ref ChartivexMarketOrganizationalUnit
+      Content:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyOutsideApprovedRegions
+            Effect: Deny
+            NotAction:
+              # Global services that have no regional endpoint. Review this list against the
+              # services the production stacks use before attaching the policy.
+              - a4b:*
+              - account:*
+              - budgets:*
+              - ce:*
+              - cloudfront:*
+              - globalaccelerator:*
+              - health:*
+              - iam:*
+              - organizations:*
+              - route53:*
+              - route53domains:*
+              - shield:*
+              - sts:*
+              - support:*
+              - waf:*
+              - wafv2:*
+            Resource: '*'
+            Condition:
+              StringNotEquals:
+                aws:RequestedRegion:
+                  - ca-central-1
+                  - us-east-1
+          - Sid: DenyLeavingOrganization
+            Effect: Deny
+            Action:
+              - organizations:LeaveOrganization
+            Resource: '*'
+
+  # ---------------------------------------------------------------------------
+  # OU: tradingview.chat (test)
+  #   Accounts:  TestAccountNames, tagged Environment test, slots 1-5
+  #   Guardrail: TradingviewChatGuardrails, the same region limit and no-leave rule as above
+  # ---------------------------------------------------------------------------
+  TradingviewChatOrganizationalUnit:
+    Type: AWS::Organizations::OrganizationalUnit
+    Properties:
+      Name: tradingview.chat
+      ParentId: !GetAtt Organization.RootId
   TestAccount1:
     Type: AWS::Organizations::Account
     Condition: HasTestAccount1
@@ -409,25 +471,24 @@ Resources:
           Value: mcp-auth-subscriptions
         - Key: Environment
           Value: test
-  ProductionGuardrails:
+  TradingviewChatGuardrails:
     Type: AWS::Organizations::Policy
     Properties:
-      Name: production-guardrails
+      Name: tradingview-chat-guardrails
       Description: >-
-        Limits the production unit to ca-central-1, plus us-east-1 for CloudFront certificates in
+        Limits the tradingview.chat OU to ca-central-1, plus us-east-1 for CloudFront certificates in
         ACM, and blocks accounts from leaving the organization. The management account is never
         affected by SCPs.
       Type: SERVICE_CONTROL_POLICY
       TargetIds:
-        - !Ref 'ChartivexMarketOrganizationalUnit'
+        - !Ref TradingviewChatOrganizationalUnit
       Content:
         Version: '2012-10-17'
         Statement:
           - Sid: DenyOutsideApprovedRegions
             Effect: Deny
             NotAction:
-              # Global services that have no regional endpoint. Review this list against the
-              # services the production stacks use before attaching the policy.
+              # Same global-service list as chartivex.market. Keep the two lists in step.
               - a4b:*
               - account:*
               - budgets:*
@@ -455,6 +516,7 @@ Resources:
             Action:
               - organizations:LeaveOrganization
             Resource: '*'
+
 Outputs:
   OrganizationId:
     Value: !GetAtt Organization.Id
