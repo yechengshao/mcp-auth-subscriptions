@@ -15,7 +15,7 @@ and the blockers below cleared.
 
 | Blocker | Owner | Notes |
 |---|---|---|
-| D002: name and publisher clearance | Owner | Chartivex trademark and directory check. ChatGPT rejects an unverified or mismatched publisher identity. |
+| D002: name and publisher clearance | Owner | Still open. CIPO (Canada), all categories and statuses, 1865 to 2026-12-09: "Chartivex" 0 results and "Chartivx" 0 results (checked 2026-12-09). Web search found no use of "Chartivex". Similar "Chart" names exist (Chartix, Chartivate, Chartivio, ChartEx, and a UK CHARTSCRIBE application). Still to check: USPTO, WIPO Global Brand Database, BC Business Registry name search, and the Claude and ChatGPT directories. ChatGPT rejects an unverified or mismatched publisher identity. |
 | D005: market data licensing | Owner | S004 depends on it. The live site already publishes with this open. |
 | Production endpoint | Owner / engineering | `access.chartivex.market` currently serves the test stack, with live billing off. ChatGPT reviewers must reach a real endpoint, not a testing one. |
 | Reviewer account | Owner | A demo account with no MFA, no extra sign-up steps, and an active paid or sandbox entitlement, that works from outside the company network. |
