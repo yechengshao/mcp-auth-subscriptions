@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Organizational units, the production member account and its guardrail policy for the existing
+  AWS Organization. Deploy only from the organization's management account. This template does not
+  create the organization. It creates no runtime, so the observability contract's logging and
+  tracing rules do not apply to it. Policy scope: option B in docs/runbook.md section 0b.
+Parameters:
+  OrganizationRootId:
+    Type: String
+    AllowedPattern: '^r-[0-9a-z]{4,32}$'
+    Description: >-
+      Root ID of the existing organization, from the Organizations ListRoots operation. Needed at
+      creation, so it is a deploy input. It identifies the organization and is not a secret.
+  ProductionAccountEmail:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    Description: >-
+      Root user email for the production account. It must not be used by any other AWS account.
+      Pass it at deploy time. Never commit it to the repository.
+  ProductionAccountName:
+    Type: String
+    Default: mcp-production
+    AllowedPattern: '^[A-Za-z0-9._-]{1,50}$'
+    Description: Display name for the production account.
+Resources:
+  ProductionOrganizationalUnit:
+    Type: AWS::Organizations::OrganizationalUnit
+    Properties:
+      Name: Production
+      ParentId: !Ref 'OrganizationRootId'
+  NonProductionOrganizationalUnit:
+    Type: AWS::Organizations::OrganizationalUnit
+    Properties:
+      Name: Non-production
+      ParentId: !Ref 'OrganizationRootId'
+  ProductionAccount:
+    Type: AWS::Organizations::Account
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Ref 'ProductionAccountName'
+      Email: !Ref 'ProductionAccountEmail'
+      ParentIds:
+        - !Ref 'ProductionOrganizationalUnit'
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: production
+  ProductionGuardrails:
+    Type: AWS::Organizations::Policy
+    Properties:
+      Name: production-guardrails
+      Description: >-
+        Limits the production unit to ca-central-1, plus us-east-1 for CloudFront certificates in
+        ACM, and blocks accounts from leaving the organization. The management account is never
+        affected by SCPs.
+      Type: SERVICE_CONTROL_POLICY
+      TargetIds:
+        - !Ref 'ProductionOrganizationalUnit'
+      Content:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyOutsideApprovedRegions
+            Effect: Deny
+            NotAction:
+              # Global services that have no regional endpoint. Review this list against the
+              # services the production stacks use before attaching the policy.
+              - a4b:*
+              - account:*
+              - budgets:*
+              - ce:*
+              - cloudfront:*
+              - globalaccelerator:*
+              - health:*
+              - iam:*
+              - organizations:*
+              - route53:*
+              - route53domains:*
+              - shield:*
+              - sts:*
+              - support:*
+              - waf:*
+              - wafv2:*
+            Resource: '*'
+            Condition:
+              StringNotEquals:
+                aws:RequestedRegion:
+                  - ca-central-1
+                  - us-east-1
+          - Sid: DenyLeavingOrganization
+            Effect: Deny
+            Action:
+              - organizations:LeaveOrganization
+            Resource: '*'
+Outputs:
+  ProductionOrganizationalUnitId:
+    Value: !Ref 'ProductionOrganizationalUnit'
+  NonProductionOrganizationalUnitId:
+    Value: !Ref 'NonProductionOrganizationalUnit'
+  ProductionAccountId:
+    Value: !Ref 'ProductionAccount'
