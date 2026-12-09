@@ -1,13 +1,13 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::LanguageExtensions
 Description: >-
-  The AWS Organization for this project, its organizational units, the production accounts and the
-  guardrail policy, in one stack. Deploy from the account that will become the management account,
-  when it is not yet in an organization. ProductionAccountNames is append-only: add names at the end
-  and never rename or remove one. Accounts are created only when CreateAccounts is true, one at a time, in list order, up to ten. The
-  organization, OUs and accounts are retained on delete. The template creates no runtime, so the
-  observability contract's logging and tracing rules do not apply to it. Policy scope: option B in
-  docs/runbook.md section 0b.
+  The AWS Organization for this project, its organizational units, the production and test accounts
+  and the guardrail policy, in one stack. Deploy from the account that will become the management
+  account, when it is not yet in an organization. The name lists are append-only: add names at the
+  end and never rename or remove one. Accounts are created only when CreateAccounts is true, one at
+  a time, in list order. The organization, OUs and accounts are retained on delete. The template
+  creates no runtime, so the observability contract's logging and tracing rules do not apply to it.
+  Policy scope: option B in docs/runbook.md section 0b.
 Parameters:
   CreateAccounts:
     Type: String
@@ -16,16 +16,23 @@ Parameters:
       - 'true'
       - 'false'
     Description: >-
-      Set to true to create the accounts in ProductionAccountNames. Set to false to deploy only the
-      organization, the OUs and the guardrail policy.
+      Set to true to create the accounts in both name lists. Set to false to deploy only the
+      organization, the OUs and the guardrail policy. Add production and test accounts in separate
+      stack updates, so that accounts from the two lists are never created at the same time.
   ProductionAccountNames:
     Type: CommaDelimitedList
     AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,9}$'
     Description: >-
-      Production account names in creation order, at most ten. Each name is the account name and
-      the plus tag of its root email. Lowercase letters, digits and hyphens only. Append-only: add
-      names at the end. Never rename or remove a name, because the stack would leave that account
-      in the organization unmanaged and create a new one.
+      Production account names in creation order, at most ten. Accounts go into the chartivex.market
+      OU and are tagged Environment production. Each name is also the plus tag of its root email.
+      Lowercase letters, digits and hyphens only.
+  TestAccountNames:
+    Type: CommaDelimitedList
+    AllowedPattern: '^[a-z0-9-]{1,50}(,[a-z0-9-]{1,50}){0,4}$'
+    Description: >-
+      Test account names in creation order, at most five. Accounts go into the tradingview.chat OU
+      and are tagged Environment test. Each name is also the plus tag of its root email. Lowercase
+      letters, digits and hyphens only.
   EmailPrefix:
     Type: String
     AllowedPattern: '^[A-Za-z0-9._-]{1,64}$'
@@ -112,6 +119,41 @@ Conditions:
           - Fn::Equals:
               - Fn::Length: !Ref ProductionAccountNames
               - '9'
+  HasTestAccount1:
+    Fn::And:
+      - Condition: AccountsEnabled
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref TestAccountNames
+              - '0'
+  HasTestAccount2:
+    Fn::And:
+      - Condition: HasTestAccount1
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref TestAccountNames
+              - '1'
+  HasTestAccount3:
+    Fn::And:
+      - Condition: HasTestAccount2
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref TestAccountNames
+              - '2'
+  HasTestAccount4:
+    Fn::And:
+      - Condition: HasTestAccount3
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref TestAccountNames
+              - '3'
+  HasTestAccount5:
+    Fn::And:
+      - Condition: HasTestAccount4
+      - Fn::Not:
+          - Fn::Equals:
+              - Fn::Length: !Ref TestAccountNames
+              - '4'
 Resources:
   Organization:
     Type: AWS::Organizations::Organization
@@ -288,6 +330,85 @@ Resources:
           Value: mcp-auth-subscriptions
         - Key: Environment
           Value: production
+  TestAccount1:
+    Type: AWS::Organizations::Account
+    Condition: HasTestAccount1
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [0, !Ref TestAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [0, !Ref TestAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref TradingviewChatOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: test
+  TestAccount2:
+    Type: AWS::Organizations::Account
+    Condition: HasTestAccount2
+    DependsOn: TestAccount1
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [1, !Ref TestAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [1, !Ref TestAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref TradingviewChatOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: test
+  TestAccount3:
+    Type: AWS::Organizations::Account
+    Condition: HasTestAccount3
+    DependsOn: TestAccount2
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [2, !Ref TestAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [2, !Ref TestAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref TradingviewChatOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: test
+  TestAccount4:
+    Type: AWS::Organizations::Account
+    Condition: HasTestAccount4
+    DependsOn: TestAccount3
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [3, !Ref TestAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [3, !Ref TestAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref TradingviewChatOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: test
+  TestAccount5:
+    Type: AWS::Organizations::Account
+    Condition: HasTestAccount5
+    DependsOn: TestAccount4
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AccountName: !Select [4, !Ref TestAccountNames]
+      Email: !Join ['', [!Ref EmailPrefix, '+', !Select [4, !Ref TestAccountNames], '@', !Ref EmailDomain]]
+      ParentIds:
+        - !Ref TradingviewChatOrganizationalUnit
+      Tags:
+        - Key: Project
+          Value: mcp-auth-subscriptions
+        - Key: Environment
+          Value: test
   ProductionGuardrails:
     Type: AWS::Organizations::Policy
     Properties:
@@ -371,3 +492,18 @@ Outputs:
   ProductionAccount10Id:
     Condition: HasAccount10
     Value: !GetAtt ProductionAccount10.AccountId
+  TestAccount1Id:
+    Condition: HasTestAccount1
+    Value: !GetAtt TestAccount1.AccountId
+  TestAccount2Id:
+    Condition: HasTestAccount2
+    Value: !GetAtt TestAccount2.AccountId
+  TestAccount3Id:
+    Condition: HasTestAccount3
+    Value: !GetAtt TestAccount3.AccountId
+  TestAccount4Id:
+    Condition: HasTestAccount4
+    Value: !GetAtt TestAccount4.AccountId
+  TestAccount5Id:
+    Condition: HasTestAccount5
+    Value: !GetAtt TestAccount5.AccountId
