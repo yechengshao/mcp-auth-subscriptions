@@ -1,18 +1,11 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  The existing AWS Organization, its organizational units, the production member account and its
-  guardrail policy. The organization already exists. This stack imports it with
-  AWS::Organizations::Organization, retained on delete, so the template does not create it or
-  replace it. Deploy only from the organization's management account. The template creates no
-  runtime, so the observability contract's logging and tracing rules do not apply to it. Policy
-  scope: option B in docs/runbook.md section 0b.
+  The AWS Organization for this project, its organizational units, the production member account
+  and its guardrail policy, in one stack. Deploy from the account that will become the management
+  account, when it is not yet in an organization. The organization, OUs and account are retained on
+  delete. The template creates no runtime, so the observability contract's logging and tracing
+  rules do not apply to it. Policy scope: option B in docs/runbook.md section 0b.
 Parameters:
-  OrganizationRootId:
-    Type: String
-    AllowedPattern: '^r-[0-9a-z]{4,32}$'
-    Description: >-
-      Root ID of the existing organization, from the Organizations ListRoots operation. Needed at
-      creation, so it is a deploy input. It identifies the organization and is not a secret.
   ProductionAccountEmail:
     Type: String
     AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
@@ -35,12 +28,12 @@ Resources:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
       Name: Production
-      ParentId: !Ref 'OrganizationRootId'
+      ParentId: !GetAtt Organization.RootId
   NonProductionOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
       Name: Non-production
-      ParentId: !Ref 'OrganizationRootId'
+      ParentId: !GetAtt Organization.RootId
   ProductionAccount:
     Type: AWS::Organizations::Account
     DeletionPolicy: Retain
@@ -103,7 +96,7 @@ Resources:
             Resource: '*'
 Outputs:
   OrganizationId:
-    Value: !Ref 'Organization'
+    Value: !GetAtt Organization.Id
   ProductionOrganizationalUnitId:
     Value: !Ref 'ProductionOrganizationalUnit'
   NonProductionOrganizationalUnitId:
