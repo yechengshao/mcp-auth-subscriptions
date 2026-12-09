@@ -21,14 +21,14 @@ Resources:
       FeatureSet: ALL
 
   # ---------------------------------------------------------------------------
-  # OU: chartivex.market (production)
+  # OU: production (holds the chartivex-market account)
   #   Account:   chartivex-market, tagged Environment production
   #   Guardrail: ChartivexMarketGuardrails, the region limit and no-leave rule below
   # ---------------------------------------------------------------------------
   ChartivexMarketOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
-      Name: chartivex.market
+      Name: production
       ParentId: !GetAtt Organization.RootId
   ProductionAccount:
     Type: AWS::Organizations::Account
@@ -49,7 +49,7 @@ Resources:
     Properties:
       Name: chartivex-market-guardrails
       Description: >-
-        Limits the chartivex.market OU to ca-central-1, plus us-east-1 for CloudFront certificates in
+        Limits the production OU to ca-central-1, plus us-east-1 for CloudFront certificates in
         ACM, and blocks accounts from leaving the organization. The management account is never
         affected by SCPs.
       Type: SERVICE_CONTROL_POLICY
@@ -92,21 +92,21 @@ Resources:
             Resource: '*'
 
   # ---------------------------------------------------------------------------
-  # OU: tradingview.chat (test)
+  # OU: non-production (holds the tradingview-chat test account)
   #   Account:   tradingview-chat, tagged Environment test
   #   Guardrail: TradingviewChatGuardrails, the same region limit and no-leave rule as above
   # ---------------------------------------------------------------------------
   TradingviewChatOrganizationalUnit:
     Type: AWS::Organizations::OrganizationalUnit
     Properties:
-      Name: tradingview.chat
+      Name: non-production
       ParentId: !GetAtt Organization.RootId
   TradingviewChatGuardrails:
     Type: AWS::Organizations::Policy
     Properties:
       Name: tradingview-chat-guardrails
       Description: >-
-        Limits the tradingview.chat OU to ca-central-1, plus us-east-1 for CloudFront certificates in
+        Limits the non-production OU to ca-central-1, plus us-east-1 for CloudFront certificates in
         ACM, and blocks accounts from leaving the organization. The management account is never
         affected by SCPs.
       Type: SERVICE_CONTROL_POLICY
@@ -118,7 +118,7 @@ Resources:
           - Sid: DenyOutsideApprovedRegions
             Effect: Deny
             NotAction:
-              # Same global-service list as chartivex.market. Keep the two lists in step.
+              # Same global-service list as the production OU. Keep the two lists in step.
               - a4b:*
               - account:*
               - budgets:*

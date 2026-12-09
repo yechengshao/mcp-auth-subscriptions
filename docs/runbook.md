@@ -113,7 +113,12 @@ Bootstrap record (2026-12-09):
   then removed by the update `remove-chartivex-mobile`, because it had no accounts. The mailbox prefix was passed at deploy
   time, so the root email is not in the repository. The account ID is in the stack outputs. The test
   account `tradingview-chat` was then created by the change set `add-test-account` in the
-  `tradingview.chat` OU.
+  `non-production` OU.
+- The two OUs were then renamed by the change set `rename-ous` from `chartivex.market` to `production`
+  and from `tradingview.chat` to `non-production`, so each OU name is its environment. The change
+  set modified only the two OUs and their two guardrail policies; no resource was replaced. The
+  account names `chartivex-market` and `tradingview-chat` are unchanged, because CloudFormation
+  cannot rename an account in place without failing the stack.
 
 To decide: the owner confirms option B and provides the root email address for the production
 account. Nothing is created until then.
