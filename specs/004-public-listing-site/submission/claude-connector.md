@@ -1,6 +1,6 @@
 # Claude connector submission (draft)
 
-Status: draft, not submitted. Blocked by D002, D005 and owner approval (S004).
+Status: draft, not submitted. Blocked by D002, D005, the production endpoint and owner approval (S004).
 
 ## Checklist (from the current Claude connector docs, read 2026-12-09)
 
@@ -65,3 +65,39 @@ market data and do not write anything.
 
 Before submitting, confirm the production server lists the same 39 tools with
 `tools/list` on `https://access.chartivex.market/mcp`.
+
+## Portal steps
+
+Source: [Claude submission steps](https://claude.com/docs/connectors/building/submission), read
+2026-12-09. Open `claude.ai/directory/manage`, select "Submit new", then "MCP connector". Use the
+answers below. Anything marked **Blocked** or **Owner** must be settled first.
+
+1. **Connection.** `https://access.chartivex.market/mcp`. **Blocked:** this host serves the test
+   stack with live billing off. Switch to production first.
+2. **Tools.** Synced automatically. All 39 tools have titles and annotations. Fix any flagged
+   tools before submitting.
+3. **Listing.** Name: Chartivex. **Blocked by D002.** One-liner, description and categories from
+   `listing.md`. Documentation URL `https://chartivex.market/support.html`. Privacy URL
+   `https://chartivex.market/privacy.html`. Support contact `support@chartivex.market`. Icon
+   `assets/chartivex-logo-1024.png`. URL slug: **Owner** to choose, because it is permanent once
+   published.
+4. **Use cases.** Read-only market data. Users sign in to Chartivex first. The connector reads
+   data and writes nothing.
+5. **Company.** Publisher: Yecheng Shao, individual. Website `https://chartivex.market`. Primary
+   contact: **Owner** to confirm. The D002 result also applies here.
+6. **Authentication.** OAuth 2.0, through Cognito sign-in with email and password or Google. Do not
+   enter credentials in the portal. Whether to supply an Anthropic-held OAuth client ID and secret
+   is an **Owner** decision.
+7. **Data handling.** **Blocked by D005.** The rule is "Your server must call your own first-party
+   APIs, or APIs you legitimately proxy." Our data comes from third-party endpoints we do not
+   control and have no licence for (TradingView, Yahoo and others). The only accurate answer is
+   "a third party's you don't control". That answer is likely to lead to rejection, so the owner
+   must decide D005 before this step.
+8. **Test.** Run every tool through the MCP Inspector and as a custom connector in Claude, on the
+   production endpoint. **Not done yet.** Checklist items 13 and 14 cover this.
+9. **Compliance.** Seven acknowledgments, all required. Read each one in the portal before ticking
+   it. The wording is not in the public docs, so it has not been reviewed.
+10. **Review and submit.** Owner only, after S004 approval.
+
+If the listing goes to Verified review, Anthropic emails for test access when sign-in is needed.
+Prepare the reviewer account then. Do not put credentials in the portal.
