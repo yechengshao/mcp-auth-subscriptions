@@ -50,7 +50,7 @@ Not yet published: alarm topic and observability policy ARNs.
 
 Status: open. The owner has not decided. No infrastructure has changed. Recorded 2026-12-09.
 
-Current state: one AWS account (`503098479806`) hosts the test stacks and the production mail
+Current state: one AWS account hosts the test stacks and the production mail
 stack (`mcp-mail`, `Environment=production`). No production access, billing or service stacks
 exist, and `/mcp/production/` has no parameters.
 
