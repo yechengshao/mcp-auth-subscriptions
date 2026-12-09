@@ -14,6 +14,19 @@ packaging.
 - `mcp.json`: the server address `https://access.chartivex.market/mcp` (production, **OWNER**
   to confirm).
 - Version: `1.0.0` **OWNER** (first public release).
+- Icons, per the [OpenAI deploy/submission spec](https://developers.openai.com/apps-sdk/deploy/submission)
+  (read 2026-12-09). Both files go in the package:
+  - `logo`: the primary listing icon. Required for submission.
+  - `composerIcon`: the icon shown in the composer. Required for Codex packages.
+  - Dark variants (`logoDark`, `composerIconDark`) are optional.
+  - Format: PNG, JPEG, WebP or SVG, at most 5 MiB each. Square and at least 48×48 px. Raster
+    images at most 4096 px on either side. SVG needs square numeric dimensions or a square
+    `viewBox` of at least 48×48.
+  - Brand colour (`brandColor`, `brandColorDark`) needs at least 2:1 contrast against white
+    (and against `#212121` for the dark value).
+  - Paths are relative to the plugin root, start with `./`, and every referenced file must
+    be in the package.
+  - Plan: a 1024×1024 PNG for each icon. **OWNER** to create the artwork.
 
 ## Release notes (draft)
 
