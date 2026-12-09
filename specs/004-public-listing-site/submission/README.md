@@ -19,7 +19,7 @@ and the blockers below cleared.
 | D005: market data licensing | Owner | S004 depends on it. The live site already publishes with this open. |
 | Production endpoint | Owner / engineering | `access.chartivex.market` currently serves the test stack, with live billing off. ChatGPT reviewers must reach a real endpoint, not a testing one. |
 | Reviewer account | Owner | A demo account with no MFA, no extra sign-up steps, and an active paid or sandbox entitlement, that works from outside the company network. |
-| Icon and screenshots | Owner | Icon artwork created (`assets/`), awaiting owner approval. Screenshots not created yet. |
+| Icon and screenshots | Owner | Icon approved by the owner (`assets/`). Screenshots not created yet. |
 | ChatGPT walkthrough video | Owner | Needs recording. Also needed: a release-notes entry. |
 | Test-case run | Owner | All eight test cases must pass on ChatGPT web and mobile before submitting. |
 | Final approval | Owner | Required before S004. |
@@ -28,6 +28,6 @@ and the blockers below cleared.
 
 1. Owner decides D002 and D005 (or accepts the risk).
 2. Engineering confirms the production endpoint and the reviewer account.
-3. Owner records the walkthrough video and creates the icon and screenshots.
+3. Owner records the walkthrough video and creates the screenshots.
 4. Run the eight ChatGPT test cases and the Claude tool checks on the real endpoint, and record the results.
 5. Owner approves, then S004 runs.

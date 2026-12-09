@@ -28,7 +28,7 @@ packaging.
     be in the package.
   - Artwork: 1024×1024 PNG, created at `assets/chartivex-logo-1024.png` (used for `logo`) and
     `assets/chartivex-composer-icon-1024.png` (used for `composerIcon`). Copy both into the
-    package. **OWNER** to approve the design.
+    package. Approved by the owner on 2026-12-09.
 
 ## Release notes (draft)
 
