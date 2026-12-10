@@ -128,6 +128,9 @@ Bootstrap record (2026-12-09):
   give the `AdministratorAccess` Identity Center group that permission set on both member accounts.
   The change set was executed on 2026-12-10. The stack is `CREATE_COMPLETE`, and Identity Center
   shows the group assigned to both member accounts with the permission set.
+- Named-user access: the template now also has two assignments for a named user, whose identity
+  store ID is passed as `PersonalUserId`. These are not deployed. They need an update change set once
+  the user exists, and the owner must confirm which user gets the access.
 
 Status: option B is decided and steps 1 and 2 are done. The `production` OU holds the production
 account `chartivex-market`, and the `non-production` OU holds the test account `tradingview-chat`.

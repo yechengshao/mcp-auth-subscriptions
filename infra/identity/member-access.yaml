@@ -25,6 +25,12 @@ Parameters:
     Type: String
     AllowedPattern: '^[0-9]{12}$'
     Description: Account ID of tradingview-chat. Pass at deploy time, from the mcp-organization outputs.
+  PersonalUserId:
+    Type: String
+    AllowedPattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    Description: >-
+      Identity store ID of the named user who gets the read-only access. Pass at deploy time, after the
+      user exists. Never commit it to the repository.
 Resources:
   ReadOnlyMemberPermissionSet:
     Type: AWS::SSO::PermissionSet
@@ -51,6 +57,24 @@ Resources:
       PermissionSetArn: !GetAtt ReadOnlyMemberPermissionSet.PermissionSetArn
       PrincipalId: !Ref AdministratorGroupId
       PrincipalType: GROUP
+      TargetId: !Ref TestAccountId
+      TargetType: AWS_ACCOUNT
+  ProductionPersonalAssignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterInstanceArn
+      PermissionSetArn: !GetAtt ReadOnlyMemberPermissionSet.PermissionSetArn
+      PrincipalId: !Ref PersonalUserId
+      PrincipalType: USER
+      TargetId: !Ref ProductionAccountId
+      TargetType: AWS_ACCOUNT
+  TestPersonalAssignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterInstanceArn
+      PermissionSetArn: !GetAtt ReadOnlyMemberPermissionSet.PermissionSetArn
+      PrincipalId: !Ref PersonalUserId
+      PrincipalType: USER
       TargetId: !Ref TestAccountId
       TargetType: AWS_ACCOUNT
 Outputs:
