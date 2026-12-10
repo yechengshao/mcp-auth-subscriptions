@@ -50,13 +50,13 @@ Not yet published: alarm topic and observability policy ARNs.
 
 Status: option B decided 2026-12-09. Infrastructure changes made for this decision are listed under Bootstrap record. Open steps are listed after it.
 
-Current state (from the recorded change history, as of 2026-12-10; not re-checked live):
-the test stacks and the production mail stack (`mcp-mail`, `Environment=production`) still run in
-the management account of the AWS Organization. The organization has three accounts: the
-management account, `chartivex-market` in the `production` OU, and `tradingview-chat` in the
-`non-production` OU. Both OUs carry their guardrail service control policies. The bootstrap record
-lists no service stack deployed to either member account, and it shows no parameters written under
-`/mcp/production/`.
+Current state (checked live on 2026-12-10 in the management account; stacks and SSM parameters in
+the member accounts were not inspected): the test stacks and the production mail stack (`mcp-mail`,
+`Environment=production`) run in the management account of the AWS Organization. The organization has
+three accounts: the management account, `chartivex-market` in the `production` OU, and
+`tradingview-chat` in the `non-production` OU. Both OUs were created with their guardrail policies
+(recorded change sets; policy attachment was not re-checked). No parameters exist under
+`/mcp/production/` in the management account.
 
 Options:
 
