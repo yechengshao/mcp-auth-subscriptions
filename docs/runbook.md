@@ -122,6 +122,11 @@ Bootstrap record (2026-12-09):
   set modified only the two OUs and their two guardrail policies; no resource was replaced. The
   account names `chartivex-market` and `tradingview-chat` are unchanged, because CloudFormation
   cannot rename an account in place without failing the stack.
+- Read-only access for verification: the template `infra/identity/member-access.yaml` (stack
+  `mcp-identity-member-access`, region `ca-central-1`) was reviewed as the change set
+  `member-read-access`. It adds one permission set, `ReadOnlyMemberAccess`, and two assignments that
+  give the `AdministratorAccess` Identity Center group that permission set on both member accounts.
+  The change set is not executed yet.
 
 Status: option B is decided and steps 1 and 2 are done. The `production` OU holds the production
 account `chartivex-market`, and the `non-production` OU holds the test account `tradingview-chat`.
