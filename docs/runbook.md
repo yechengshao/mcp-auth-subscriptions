@@ -54,8 +54,8 @@ Current state (checked live on 2026-12-10 in the management account; stacks and 
 the member accounts were not inspected): the test stacks and the production mail stack (`mcp-mail`,
 `Environment=production`) run in the management account of the AWS Organization. The organization has
 three accounts: the management account, `chartivex-market` in the `production` OU, and
-`tradingview-chat` in the `non-production` OU. Both OUs were created with their guardrail policies
-(recorded change sets; policy attachment was not re-checked). No parameters exist under
+`tradingview-chat` in the `non-production` OU. Both OUs have their guardrail policy attached, with AWS's default `FullAWSAccess` alongside it
+(checked live on 2026-12-10). No parameters exist under
 `/mcp/production/` in the management account.
 
 Options:
