@@ -50,11 +50,13 @@ Not yet published: alarm topic and observability policy ARNs.
 
 Status: option B decided 2026-12-09. Infrastructure changes made for this decision are listed under Bootstrap record. Open steps are listed after it.
 
-Current state: the test stacks and the production mail stack (`mcp-mail`,
-`Environment=production`) run in the management account of an existing AWS Organization. The
-organization has one account, no organizational units, and no service control policies beyond
-AWS's default `FullAWSAccess`. No production access, billing or service stacks exist, and
-`/mcp/production/` has no parameters.
+Current state (from the recorded change history, as of 2026-12-10; not re-checked live):
+the test stacks and the production mail stack (`mcp-mail`, `Environment=production`) still run in
+the management account of the AWS Organization. The organization has three accounts: the
+management account, `chartivex-market` in the `production` OU, and `tradingview-chat` in the
+`non-production` OU. Both OUs carry their guardrail service control policies. The bootstrap record
+lists no service stack deployed to either member account, and it shows no parameters written under
+`/mcp/production/`.
 
 Options:
 
@@ -85,14 +87,15 @@ AWS guidance.
 
 Plan for option B:
 
-1. Create a production member account under a `Production` organizational unit. It needs a root
-   email address the owner controls.
-2. Attach service control policies to that unit, for example limiting regions to `ca-central-1`.
-   Policies don't apply to the management account.
-3. Give the production account its own GitHub OIDC provider and publish roles.
-4. Move the test stacks to a non-production member account. Move the production mail stack with
-   its SES identity and DNS re-verified. After that, the management account handles only
-   Organizations and billing.
+1. Done: create the production member account `chartivex-market` under the `production` OU. Its
+   root email uses the owner's mailbox.
+2. Done: attach service control policies to both OUs. They limit regions to `ca-central-1` and
+   `us-east-1` (for ACM certificates), exempt a list of global services, and block leaving the
+   organization. Policies don't apply to the management account.
+3. Open: give the production account its own GitHub OIDC provider and publish roles.
+4. Open: move the test stacks to `tradingview-chat`. Move the production mail stack with its SES
+   identity and DNS re-verified. After that, the management account handles only Organizations and
+   billing.
 
 Steps 1 and 2 don't touch the test stacks.
 
