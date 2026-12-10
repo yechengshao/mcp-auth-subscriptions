@@ -46,9 +46,9 @@ Published parameters (`<env>` is `test` for now):
 
 Not yet published: alarm topic and observability policy ARNs.
 
-## 0b. Production account (open decision)
+## 0b. Production account (decided, steps 3 and 4 open)
 
-Status: open. Infrastructure changes made for this decision are listed under Bootstrap record. Recorded 2026-12-09.
+Status: option B decided 2026-12-09. Infrastructure changes made for this decision are listed under Bootstrap record. Open steps are listed after it.
 
 Current state: the test stacks and the production mail stack (`mcp-mail`,
 `Environment=production`) run in the management account of an existing AWS Organization. The
@@ -120,8 +120,17 @@ Bootstrap record (2026-12-09):
   account names `chartivex-market` and `tradingview-chat` are unchanged, because CloudFormation
   cannot rename an account in place without failing the stack.
 
-To decide: the owner confirms option B and provides the root email address for the production
-account. Nothing is created until then.
+Status: option B is decided and steps 1 and 2 are done. The `production` OU holds the production
+account `chartivex-market`, and the `non-production` OU holds the test account `tradingview-chat`.
+Both OUs have their guardrail policies. The root emails use the owner's mailbox with a `+` tag. The
+mailbox prefix is passed at deploy time and is not stored in the repository.
+
+Still to do:
+
+- Step 3: create the GitHub OIDC provider and publish roles in `chartivex-market`.
+- Step 4: move the test stacks to `tradingview-chat`, and move the production mail stack with its SES
+  identity and DNS re-verified. Until then, both still run in the management account.
+- Sign in to the root user of each new account and enable MFA. This has not been checked yet.
 
 ## 1. Inputs to collect
 
